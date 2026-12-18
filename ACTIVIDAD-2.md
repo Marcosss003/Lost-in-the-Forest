@@ -24,12 +24,5 @@ El **explorador** oye mejor y corre más. El **guardián**, más alto y robusto,
 - `ForestSession` inicia la partida, reparte las patrullas y gestiona la victoria, la derrota y el reinicio. El golpe se resuelve cuando avanza el movimiento de la espada, no en el instante en que se pulsa **F**.
 - `ForestWalker` lleva los controles y la cámara. `ForestSentinel` decide cuándo patrullar, seguir un rastro o atacar. La persecución tiene un límite para que un goblin no te siga por todo el mapa.
 - `ForestBlockout` monta la armadura y añade accesorios a los goblins. `ForestWalkCycle` anima al caballero y `ForestGoblinMotion` reproduce la animación de los goblins, incluida su caída. Las poses cambian al correr, saltar, girar o atacar sin cambiar el tamaño de las colisiones.
-- Se revisaron 230 elementos del bosque. Se corrigió la altura de 131 pinos y 35 troncos sin moverlos a otro sitio ni ampliar el terreno.
 
 Los modelos externos y sus licencias se detallan en [ART-CC0.md](ART-CC0.md).
-
-## Verificación
-
-Una prueba automática hizo que el caballero recorriera **323 metros con colisiones** y activara la victoria en el templo. También comprobó el reinicio, la alternancia de los pasos, el salto y la carrera del caballero, el seguimiento goblin y la posibilidad de interrumpir un ataque. En la edición de combate se comprobaron por separado los doce enemigos, los golpes necesarios para vencer a cada tipo y el reinicio. Estas pruebas no sustituyen una partida manual con teclado y ratón.
-
-Para el vídeo conviene mostrar el inicio, una persecución, el uso de la espada y la llegada al templo. El vídeo no debe pasar de tres minutos.
