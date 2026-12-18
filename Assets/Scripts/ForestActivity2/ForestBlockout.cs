@@ -64,6 +64,7 @@ namespace Magasa.Forest
             P(sword,material,"Guarda",0,.081f,0,.24f,.062f,.092f,Gold);
             Plate(sword,material,"Hoja",Vector3.up*.103f,.042f,Edge,
                 new Vector2(-.063f,0),new Vector2(.063f,0),new Vector2(.046f,.54f),new Vector2(0,.66f),new Vector2(-.046f,.54f));
+            r.gameObject.AddComponent<ForestWalkCycle>().Bind(true);
             return r;
         }
 
@@ -118,6 +119,7 @@ namespace Magasa.Forest
                 P(r,material,"Guardabrazo",.396f,-.286f,.106f,.182f,.167f,.195f,Iron,PrimitiveType.Cube,-16,0,12);
                 P(r,material,"Placa del guardián",-.195f,-.059f,-.173f,.242f,.28f,.052f,trim,PrimitiveType.Cube,0,16,-12);
             }
+            r.gameObject.AddComponent<ForestWalkCycle>().Bind(false);
             return surface;
         }
 
@@ -174,6 +176,7 @@ namespace Magasa.Forest
             block.SetColor("_BaseColor",tint);
             block.SetColor("_Color",tint);
             r.SetPropertyBlock(block);
+            r.gameObject.AddComponent<ForestWalkCycle>().Bind(true);
             return r;
         }
     }
