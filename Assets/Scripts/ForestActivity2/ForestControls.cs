@@ -34,11 +34,11 @@ namespace Magasa.Forest
         private bool expanded = true;
         private bool autoHidePending = true;
         private GUIStyle titleStyle, actionStyle, keyStyle, captionStyle;
-        private GUIStyle victoryTitleStyle, victoryMessageStyle, victoryHintStyle;
+        private GUIStyle resultTitleStyle, resultMessageStyle, resultHintStyle;
         private GUIStyle pauseTitleStyle, pauseButtonStyle, centeredCaptionStyle;
         private enum Prompt { None, Restart, Quit }
         private Prompt prompt;
-        private float victoryShownAt = -1f;
+        private float resultShownAt = -1f;
 
         internal void Configure(ForestSession game, Transform actor, Vector3 position)
         {
@@ -88,13 +88,13 @@ namespace Magasa.Forest
 
         private void DrawOverlay(float width, float height)
         {
-            if (session && session.HasWon)
+            if (session && (session.HasWon || session.ShowDefeat))
             {
-                DrawVictory(width, height);
+                DrawResult(width, height, session.HasWon);
                 return;
             }
 
-            victoryShownAt = -1f;
+            resultShownAt = -1f;
             if (session && session.IsPaused)
             {
                 DrawPause(width, height);
@@ -107,10 +107,10 @@ namespace Magasa.Forest
             DrawPanel(20f, panelY);
         }
 
-        private void DrawVictory(float screenWidth, float screenHeight)
+        private void DrawResult(float screenWidth, float screenHeight, bool won)
         {
-            if (victoryShownAt < 0f) victoryShownAt = Time.unscaledTime;
-            float settle = Mathf.SmoothStep(12f, 0f, (Time.unscaledTime - victoryShownAt) / .32f);
+            if (resultShownAt < 0f) resultShownAt = Time.unscaledTime;
+            float settle = Mathf.SmoothStep(12f, 0f, (Time.unscaledTime - resultShownAt) / .32f);
             float width = Mathf.Min(510f, screenWidth - 40f);
             const float height = 237f;
             float x = (screenWidth - width) * .5f;
@@ -118,14 +118,34 @@ namespace Magasa.Forest
             float center = x + width * .5f;
             DrawFrame(new Rect(x, y, width, height));
 
-            DrawTempleGlyph(center, y + 19f);
-            GUI.Label(new Rect(x + 12f, y + 46f, width - 24f, 46f), "VICTORIA", victoryTitleStyle);
+            if (won) DrawTempleGlyph(center, y + 19f);
+            else DrawFallenBlade(center, y + 18f);
+            GUI.Label(new Rect(x + 12f, y + 46f, width - 24f, 46f),
+                won ? "VICTORIA" : "Has muerto", resultTitleStyle);
             Fill(new Rect(center - 29f, y + 103f, 58f, 1f), Border);
             GUI.Label(new Rect(x + 20f, y + 114f, width - 40f, 60f),
-                "El bosque recuerda cada pisada.\nEl templo guarda las que nunca volvieron.", victoryMessageStyle);
-            DrawKey(center - 77f, y + 189f, 28f, "R");
-            GUI.Label(new Rect(center - 40f, y + 186f, 145f, 30f),
-                "Volver al inicio", victoryHintStyle);
+                won ? "El bosque recuerda cada pisada.\nEl templo guarda las que nunca volvieron."
+                    : "El sendero no termina aquí.", resultMessageStyle);
+
+            if (won)
+            {
+                DrawKey(center - 77f, y + 189f, 28f, "R");
+                GUI.Label(new Rect(center - 40f, y + 186f, 145f, 30f),
+                    "Volver al inicio", resultHintStyle);
+            }
+            else
+            {
+                GUI.Label(new Rect(x + 12f, y + 186f, width - 24f, 30f),
+                    "Pulsa R para revivir", centeredCaptionStyle);
+            }
+        }
+
+        private static void DrawFallenBlade(float center, float top)
+        {
+            for (int step = 0; step < 6; step++)
+                Fill(new Rect(center - 12f + step * 3f, top + 20f - step * 3f, 4f, 3f), Amber);
+            Fill(new Rect(center - 9f, top + 11f, 2f, 8f), Amber);
+            Fill(new Rect(center + 7f, top + 1f, 4f, 3f), Border);
         }
 
         private void DrawPause(float screenWidth, float screenHeight)
@@ -299,10 +319,10 @@ namespace Magasa.Forest
             actionStyle = Label(15, Ink);
             keyStyle = Label(13, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
             captionStyle = Label(12, Amber, FontStyle.Bold);
-            victoryTitleStyle = Label(37, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
-            victoryMessageStyle = Label(17, Ink, FontStyle.Italic, TextAnchor.MiddleCenter);
-            victoryMessageStyle.wordWrap = true;
-            victoryHintStyle = Label(15, Ink);
+            resultTitleStyle = Label(37, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
+            resultMessageStyle = Label(17, Ink, FontStyle.Italic, TextAnchor.MiddleCenter);
+            resultMessageStyle.wordWrap = true;
+            resultHintStyle = Label(15, Ink);
             pauseTitleStyle = Label(31, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
             centeredCaptionStyle = Label(12, Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
             pauseButtonStyle = Label(16, Ink, FontStyle.Bold, TextAnchor.MiddleCenter);

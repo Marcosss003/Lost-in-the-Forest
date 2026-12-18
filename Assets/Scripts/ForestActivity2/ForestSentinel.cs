@@ -14,7 +14,7 @@ namespace Magasa.Forest
         private static readonly Color HitColor = new Color(.78f, .69f, .18f);
 
         private Color patrolColor;
-        private Renderer surface;
+        [SerializeField] private Renderer surface;
         private MaterialPropertyBlock color;
         private Vector3 home;
         private Vector3 patrolTarget;
@@ -22,18 +22,18 @@ namespace Magasa.Forest
         private bool alert;
         private float alertUntil, staggerUntil, attackAt, nextAttack;
         private ForestWalkCycle pose;
-        private bool scout, staggered;
+        [SerializeField] private bool scout;
+        private bool staggered;
         private int waypoint;
         private int health;
         internal bool Defeated => health == 0;
         private float ChaseSpeed => scout ? 5.2f : 4.6f;
         private float PatrolSpeed => scout ? 2.6f : 2.0f;
 
-        internal void Configure(Renderer mesh, bool isScout)
+        internal void Configure()
         {
-            surface = mesh;
             pose = GetComponentInChildren<ForestWalkCycle>();
-            scout = isScout;
+            pose.Bind(false);
             patrolColor = scout ? ScoutTunic : GuardianTunic;
             color = new MaterialPropertyBlock();
         }

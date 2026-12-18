@@ -71,6 +71,7 @@ namespace Magasa.Forest
         private float defeatMessageAt;
         internal int RemainingHealth { get; private set; } = MaxHealth;
         internal bool HasWon => state == State.Won;
+        internal bool ShowDefeat => state == State.Fallen && Time.time >= defeatMessageAt;
         internal bool IsPaused { get; private set; }
         private const string VolumePreference = "Forest.MasterVolume";
         private const string AmbiencePath = "ForestAudio/soundreality-nature-forest-sound-537925";
@@ -130,10 +131,18 @@ namespace Magasa.Forest
 
         internal void Configure(Transform startMarker, Transform exitMarker, Transform enemyMarker, Camera view)
         {
+            const string characters = "ForestCharacters/";
+            var knightPrefab = Resources.Load<GameObject>(characters + "Caballero");
+            var scoutPrefab = Resources.Load<GameObject>(characters + "GoblinExplorador");
+            var guardianPrefab = Resources.Load<GameObject>(characters + "GoblinGuardian");
+            if (!knightPrefab || !scoutPrefab || !guardianPrefab)
+            {
+                Debug.LogError("Lost in the Forest: faltan los prefabs de personajes.");
+                return;
+            }
+
             Vector3 templeEntrance = ForestScenery.Prepare(exitMarker.position);
             exitGround = FindGround(templeEntrance);
-            var markerMesh = enemyMarker.GetComponentInChildren<Renderer>();
-            Material enemyMaterial = markerMesh ? markerMesh.sharedMaterial : null;
             HideSpawnMarker(startMarker);
             HideSpawnMarker(enemyMarker);
             HideSpawnMarker(exitMarker);
@@ -141,30 +150,21 @@ namespace Magasa.Forest
             enemyOrigin = FindGround(enemyMarker.position);
             minimumY = Mathf.Min(start.y, exitGround.y, enemyOrigin.y) - 25f;
 
-            var player = new GameObject("Caballero");
-            player.transform.SetParent(transform, false);
-            player.layer = 2; // Evita que la cámara choque con el propio personaje.
-            playerPose = ForestBlockout.Knight(player.transform, enemyMaterial).GetComponent<ForestWalkCycle>();
-            var controller = player.AddComponent<CharacterController>();
-            controller.height = 1.8f;
-            controller.radius = 0.32f;
-            controller.center = new Vector3(0f, 0.9f, 0f);
-            controller.stepOffset = 0.35f;
-            controller.skinWidth = 0.035f;
-            controller.slopeLimit = 55f;
-            controller.minMoveDistance = 0f;
-            walker = player.AddComponent<ForestWalker>();
-            walker.Configure(controller, view.transform);
+            var player = Instantiate(knightPrefab, transform);
+            player.name = knightPrefab.name;
+            playerPose = player.GetComponentInChildren<ForestWalkCycle>();
+            playerPose.Bind(true);
+            walker = player.GetComponent<ForestWalker>();
+            walker.Configure(player.GetComponent<CharacterController>(), view.transform);
 
             for (int i = 0; i < goblins.Length; i++)
             {
                 bool scout = i % 2 == 0;
                 patrolHomes[i] = PatrolHome(i);
-                var actor = new GameObject($"{(scout ? "Goblin explorador" : "Goblin guardián")} {i + 1}");
-                actor.transform.SetParent(transform, false);
-                Renderer tunic = ForestBlockout.Goblin(actor.transform, enemyMaterial, scout);
-                goblins[i] = actor.AddComponent<ForestSentinel>();
-                goblins[i].Configure(tunic, scout);
+                var actor = Instantiate(scout ? scoutPrefab : guardianPrefab, transform);
+                actor.name = (scout ? "Goblin explorador" : "Goblin guardián") + $" {i + 1}";
+                goblins[i] = actor.GetComponent<ForestSentinel>();
+                goblins[i].Configure();
             }
 
             PrepareSound();
@@ -211,12 +211,7 @@ namespace Magasa.Forest
                 return;
             }
 
-            if (state == State.Fallen)
-            {
-                if (!result.gameObject.activeSelf && Time.time >= defeatMessageAt)
-                    ShowResult("Has caído en el bosque\nPulsa R para volver al inicio");
-                return;
-            }
+            if (state == State.Fallen) return;
             if (state == State.Recovering)
             {
                 if (Time.time >= resetAt) ResetRun();
