@@ -26,6 +26,8 @@ namespace Magasa.Forest
         private int waypoint;
         private int health;
         internal bool Defeated => health == 0;
+        private float ChaseSpeed => scout ? 5.2f : 4.6f;
+        private float PatrolSpeed => scout ? 2.6f : 2.0f;
 
         internal void Configure(Renderer mesh, bool isScout)
         {
@@ -104,7 +106,8 @@ namespace Magasa.Forest
             }
 
             Vector3 heading = toward.normalized;
-            float step = Mathf.Min(toward.magnitude, (alert ? (scout ? 5.2f : 4.6f) : (scout ? 2.6f : 2.0f)) * delta);
+            float speed = alert ? ChaseSpeed : PatrolSpeed;
+            float step = Mathf.Min(toward.magnitude, speed * delta);
             if (!TryStep(heading, step, delta))
             {
                 Vector3 side = Quaternion.Euler(0f, 48f, 0f) * heading;

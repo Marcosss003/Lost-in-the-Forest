@@ -13,6 +13,7 @@ namespace Magasa.Forest
         private const float JumpSpeed = 5.9f;
         private const float JumpBufferSeconds = .12f;
         private const float LedgeGraceSeconds = .09f;
+        private static readonly Vector3 ShoulderViewOffset = new Vector3(.52f, .18f, -3.2f);
 
         private CharacterController body;
         private float cameraPitch, cameraYaw, verticalSpeed;
@@ -136,8 +137,7 @@ namespace Magasa.Forest
         private void LateUpdate()
         {
             if (!cameraPivot || !View) return;
-            Vector3 offset = new Vector3(0.52f, 0.18f, -3.2f);
-            Vector3 cast = cameraPivot.TransformDirection(offset);
+            Vector3 cast = cameraPivot.TransformDirection(ShoulderViewOffset);
             float available = 1f;
             if (Physics.SphereCast(cameraPivot.position, 0.17f, cast.normalized, out RaycastHit hit,
                 cast.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -145,7 +145,7 @@ namespace Magasa.Forest
             // Entra enseguida al tocar un árbol; vuelve atrás suavemente al dejarlo.
             cameraDistance = available < cameraDistance ? available :
                 Mathf.MoveTowards(cameraDistance, available, 3.5f * Time.deltaTime);
-            View.localPosition = offset * cameraDistance;
+            View.localPosition = ShoulderViewOffset * cameraDistance;
         }
 
         private static void SetCursor(bool locked)

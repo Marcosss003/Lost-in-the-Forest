@@ -143,22 +143,23 @@ namespace Magasa.Forest
             float hipY = knight ? .77f : -.44f;
             float shoulderY = knight ? 1.28f : -.015f;
 
-            var source = new Transform[transform.childCount];
-            for (int i = 0; i < source.Length; ++i) source[i] = transform.GetChild(i);
+            // Guardamos las piezas antes de cambiar la jerarquía.
+            var modelParts = new Transform[transform.childCount];
+            for (int i = 0; i < modelParts.Length; ++i) modelParts[i] = transform.GetChild(i);
             leftHip = Joint("Cadera I", new Vector3(knight ? -.145f : -.135f, hipY, 0));
             rightHip = Joint("Cadera D", new Vector3(knight ? .145f : .135f, hipY, 0));
             leftShoulder = Joint("Hombro I", new Vector3(knight ? -.38f : -.29f, shoulderY, 0));
             rightShoulder = Joint("Hombro D", new Vector3(knight ? .38f : .29f, shoulderY, 0));
 
-            foreach (Transform piece in source)
+            foreach (Transform piece in modelParts)
             {
-                string n = piece.name;
+                string partName = piece.name;
                 bool left = piece.localPosition.x < 0f;
-                bool leg = n == "Muslo" || n == "Rodillera" || n == "Greba" || n == "Bota" ||
-                           n == "Pierna" || n == "Pezuña" || n == "Resalte de greba" || n == "Vendas";
-                bool arm = n == "Brazo bajo armadura" || n == "Brazal" || n == "Guantelete" ||
-                           n == "Brazo" || n == "Mano" || n == "Guardabrazo" || n == "Aro del brazo" ||
-                           n == "Escudo heráldico" || n == "Espada de entrenamiento" || n == "Garrote del guardián" || n == "Cuchilla del explorador";
+                bool leg = partName == "Muslo" || partName == "Rodillera" || partName == "Greba" || partName == "Bota" ||
+                           partName == "Pierna" || partName == "Pezuña" || partName == "Resalte de greba" || partName == "Vendas";
+                bool arm = partName == "Brazo bajo armadura" || partName == "Brazal" || partName == "Guantelete" ||
+                           partName == "Brazo" || partName == "Mano" || partName == "Guardabrazo" || partName == "Aro del brazo" ||
+                           partName == "Escudo heráldico" || partName == "Espada de entrenamiento" || partName == "Garrote del guardián" || partName == "Cuchilla del explorador";
                 if (leg) piece.SetParent(left ? leftHip : rightHip, true);
                 else if (arm) piece.SetParent(left ? leftShoulder : rightShoulder, true);
             }

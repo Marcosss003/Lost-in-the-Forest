@@ -9,22 +9,7 @@ namespace Magasa.Forest
 
         internal static Vector3 Prepare(Vector3 fallbackGoal)
         {
-            var trees = GameObject.Find("Trees");
-            if (trees)
-            {
-                foreach (var mesh in trees.GetComponentsInChildren<MeshFilter>())
-                {
-                    if (!mesh.sharedMesh || mesh.GetComponent<Collider>()) continue;
-
-                    // El modelo incluye la copa; solo el tronco bloquea el sendero.
-                    Bounds shape = mesh.sharedMesh.bounds;
-                    var trunk = mesh.gameObject.AddComponent<CapsuleCollider>();
-                    trunk.radius = .40f;
-                    trunk.height = TrunkHeight;
-                    trunk.center = Vector3.up * (shape.min.y + TrunkHeight * .5f);
-                }
-            }
-
+            AddTreeTrunks(GameObject.Find("Trees"));
             AddSolidMeshes(GameObject.Find("Logs"));
             var temple = GameObject.Find("AncientTemple");
             AddSolidMeshes(temple);
@@ -36,6 +21,22 @@ namespace Magasa.Forest
             // La meta queda delante de los escalones, no dentro de su pared.
             Bounds bounds = exterior.bounds;
             return new Vector3(bounds.center.x, bounds.min.y, bounds.max.z + EntranceClearance);
+        }
+
+        private static void AddTreeTrunks(GameObject trees)
+        {
+            if (!trees) return;
+            foreach (var mesh in trees.GetComponentsInChildren<MeshFilter>())
+            {
+                if (!mesh.sharedMesh || mesh.GetComponent<Collider>()) continue;
+
+                // La copa forma parte del modelo, pero solo el tronco bloquea el paso.
+                Bounds bounds = mesh.sharedMesh.bounds;
+                var trunk = mesh.gameObject.AddComponent<CapsuleCollider>();
+                trunk.radius = .40f;
+                trunk.height = TrunkHeight;
+                trunk.center = Vector3.up * (bounds.min.y + TrunkHeight * .5f);
+            }
         }
 
         private static void AddSolidMeshes(GameObject group)

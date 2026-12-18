@@ -73,32 +73,38 @@ namespace Magasa.Forest
             float scale = Mathf.Min(1f, Screen.width / (PanelWidth + 40f), Screen.height / (PanelHeight + 85f));
             Matrix4x4 previousMatrix = GUI.matrix;
             Color previousColor = GUI.color;
-            GUI.matrix *= Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            GUI.color = Color.white;
-            if (session && session.HasWon)
+            try
             {
-                DrawVictory(Screen.width / scale, Screen.height / scale);
+                GUI.matrix *= Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+                GUI.color = Color.white;
+                DrawOverlay(Screen.width / scale, Screen.height / scale);
+            }
+            finally
+            {
                 GUI.matrix = previousMatrix;
                 GUI.color = previousColor;
+            }
+        }
+
+        private void DrawOverlay(float width, float height)
+        {
+            if (session && session.HasWon)
+            {
+                DrawVictory(width, height);
                 return;
             }
 
             victoryShownAt = -1f;
             if (session && session.IsPaused)
             {
-                DrawPause(Screen.width / scale, Screen.height / scale);
-                GUI.matrix = previousMatrix;
-                GUI.color = previousColor;
+                DrawPause(width, height);
                 return;
             }
 
-            DrawHealthBar(Screen.width / scale - 154f, 20f);
-
-            // En una ventana muy estrecha, baja la guía para dejar visible la vida.
-            float panelY = Screen.width / scale < PanelWidth + 175f ? 65f : 20f;
+            DrawHealthBar(width - 154f, 20f);
+            // En una ventana estrecha, la guía baja para no tapar la vida.
+            float panelY = width < PanelWidth + 175f ? 65f : 20f;
             DrawPanel(20f, panelY);
-            GUI.matrix = previousMatrix;
-            GUI.color = previousColor;
         }
 
         private void DrawVictory(float screenWidth, float screenHeight)

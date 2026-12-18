@@ -244,19 +244,29 @@ namespace Magasa.Forest
                 pendingStrikeAt = 0f;
                 return;
             }
-            if (pendingStrikeAt > 0f && Time.time >= pendingStrikeAt)
+            UpdateSword(keys, Time.time);
+            UpdateGoblins();
+        }
+
+        private void UpdateSword(Keyboard keys, float now)
+        {
+            if (pendingStrikeAt > 0f && now >= pendingStrikeAt)
             {
                 pendingStrikeAt = 0f;
                 ResolveStrike();
             }
-            if (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame &&
-                Time.time >= nextStrike)
+            if (keys != null && keys.fKey.wasPressedThisFrame &&
+                now >= nextStrike)
             {
-                nextStrike = Time.time + SwordCooldown;
+                nextStrike = now + SwordCooldown;
                 // El impacto coincide con el arco de la espada, no con la pulsación.
-                pendingStrikeAt = Time.time + SwordContactDelay;
+                pendingStrikeAt = now + SwordContactDelay;
                 if (playerPose) playerPose.Swing();
             }
+        }
+
+        private void UpdateGoblins()
+        {
             foreach (ForestSentinel goblin in goblins)
             {
                 if ((goblin.transform.position - walker.transform.position).sqrMagnitude > ActiveGoblinRadius * ActiveGoblinRadius) continue;
