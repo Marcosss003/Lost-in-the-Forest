@@ -62,12 +62,7 @@ namespace Magasa.Forest
             if (!playing || !body) return;
             Keyboard keys = Keyboard.current;
             Mouse mouse = Mouse.current;
-            if (keys != null && keys.escapeKey.wasPressedThisFrame)
-            {
-                Running = false;
-                SetCursor(false);
-                return;
-            }
+            if (keys != null && keys.escapeKey.wasPressedThisFrame) return;
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 Running = false;

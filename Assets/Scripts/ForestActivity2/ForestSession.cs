@@ -42,6 +42,7 @@ namespace Magasa.Forest
         }
     }
 
+    [DefaultExecutionOrder(-100)]
     public sealed class ForestSession : MonoBehaviour
     {
         private enum State { Playing, Fallen, Recovering, Won }
@@ -70,7 +71,62 @@ namespace Magasa.Forest
         private float defeatMessageAt;
         internal int RemainingHealth { get; private set; } = MaxHealth;
         internal bool HasWon => state == State.Won;
+        internal bool IsPaused { get; private set; }
+        private const string VolumePreference = "Forest.MasterVolume";
+        private const string AmbiencePath = "ForestAudio/soundreality-nature-forest-sound-537925";
+        private float timeBeforePause = 1f;
+        internal float Volume { get; private set; }
+
+        internal void SetVolume(float value)
+        {
+            Volume = Mathf.Clamp01(value);
+            AudioListener.volume = Volume;
+            if (Application.isPlaying) PlayerPrefs.SetFloat(VolumePreference, Volume);
+        }
+
+        private void PrepareSound()
+        {
+            Volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumePreference, .65f));
+            AudioListener.volume = Volume;
+            AudioClip clip = Resources.Load<AudioClip>(AmbiencePath);
+            if (!clip) return;
+            var ambience = gameObject.AddComponent<AudioSource>();
+            ambience.clip = clip;
+            ambience.loop = true;
+            ambience.spatialBlend = 0f;
+            ambience.playOnAwake = false;
+            ambience.volume = .45f;
+            // El bosque sigue sonando en pausa para poder oír el ajuste de volumen.
+            if (Application.isPlaying) ambience.Play();
+        }
+
+        private void OnApplicationQuit() => PlayerPrefs.Save();
         private float minimumY;
+
+        internal void TogglePause()
+        {
+            if (IsPaused)
+            {
+                LeavePause();
+                walker.SetPlaying(true);
+                return;
+            }
+            if (state != State.Playing) return;
+            timeBeforePause = Time.timeScale;
+            IsPaused = true;
+            Time.timeScale = 0f;
+            walker.SetPlaying(false);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void LeavePause()
+        {
+            if (!IsPaused) return;
+            IsPaused = false;
+            Time.timeScale = timeBeforePause;
+            if (Application.isPlaying) PlayerPrefs.Save();
+        }
 
         internal void Configure(Transform startMarker, Transform exitMarker, Transform enemyMarker, Camera view)
         {
@@ -111,6 +167,7 @@ namespace Magasa.Forest
                 goblins[i].Configure(tunic, scout);
             }
 
+            PrepareSound();
             gameObject.AddComponent<ForestControls>().Configure(this, player.transform, start);
 
             result = new GameObject("Final del recorrido").transform;
@@ -141,7 +198,14 @@ namespace Magasa.Forest
         private void Update()
         {
             if (!walker || !goblins[GoblinCount - 1]) return;
-            if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+            var keys = Keyboard.current;
+            if (keys != null && keys.escapeKey.wasPressedThisFrame)
+            {
+                TogglePause();
+                return;
+            }
+            if (IsPaused) return;
+            if (keys != null && keys.rKey.wasPressedThisFrame)
             {
                 ResetRun();
                 return;
@@ -253,8 +317,9 @@ namespace Magasa.Forest
             result.gameObject.SetActive(true);
         }
 
-        private void ResetRun()
+        internal void ResetRun()
         {
+            LeavePause();
             state = State.Playing;
             RemainingHealth = MaxHealth;
             nextDamageAt = defeatMessageAt = 0f;
@@ -324,6 +389,7 @@ namespace Magasa.Forest
 
         private void OnDestroy()
         {
+            LeavePause();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
