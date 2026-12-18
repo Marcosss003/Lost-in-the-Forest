@@ -139,7 +139,7 @@ namespace Magasa.Forest
                 if (Time.time >= resetAt) ResetRun();
                 return;
             }
-            if (state == State.Won || Cursor.lockState != CursorLockMode.Locked) return;
+            if (state == State.Won) return;
             if (walker.transform.position.y < minimumY) { Lose(); return; }
 
             Vector3 fromExit = walker.transform.position - exitGround;
@@ -149,6 +149,7 @@ namespace Magasa.Forest
                 Win();
                 return;
             }
+            if (Cursor.lockState != CursorLockMode.Locked) return;
             if (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame &&
                 Time.time >= nextStrike)
             {
