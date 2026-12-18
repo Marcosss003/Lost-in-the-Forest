@@ -14,9 +14,18 @@ namespace Magasa.Forest
             SceneManager.sceneLoaded += Enter;
         }
 
+        // Also handle Play in the Editor when Unity keeps the first scene loaded.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void EnterInitialScene()
+        {
+            Enter(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+        }
+
         private static void Enter(Scene scene, LoadSceneMode mode)
         {
             if (scene.name != "PrincipalForest") return;
+            foreach (GameObject existing in scene.GetRootGameObjects())
+                if (existing.TryGetComponent<ForestSession>(out _)) return;
             var start = GameObject.Find("PlayerSpawn");
             var exit = GameObject.Find("LevelEnd");
             var enemy = GameObject.Find("EnemySpawn");
