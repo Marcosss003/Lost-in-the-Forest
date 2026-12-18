@@ -1,1 +1,1 @@
-Prueba aislada del ciclo de caminar. No se publica ni se entrega como Actividad 2. Abre PrincipalForest o ejecuta la compilación de pruebas.
+Versión animada del juego. Camina con WASD, mantén Mayús para correr, salta con Espacio y ataca con F. El golpe se aplica durante el movimiento de la espada; cuando un goblin levanta el arma, puedes apartarte antes de que alcance al caballero.

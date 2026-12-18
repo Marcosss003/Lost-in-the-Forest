@@ -9,7 +9,20 @@ namespace Magasa.Forest
         private Vector3 previous, rest;
         private bool knight, ready;
         private float phase, blend, measured;
-        private float stride;
+        private float stride, attackLeft, attackDuration, flinch, airBlend, airVertical, modeRun;
+        private bool airborne;
+
+        internal float AttackProgress => attackDuration <= 0f ? 0f : Mathf.Clamp01(1f - attackLeft / attackDuration);
+        internal bool Attacking => attackLeft > 0f;
+
+        internal void Swing()
+        {
+            attackDuration = knight ? .58f : .52f;
+            attackLeft = attackDuration;
+        }
+
+        internal void Recoil() { flinch = .27f; attackLeft = 0f; }
+        internal void ResetPose() { attackLeft = flinch = airBlend = blend = measured = 0f; airborne = false; }
 
         internal void Bind(bool isKnight)
         {
@@ -35,7 +48,7 @@ namespace Magasa.Forest
                            n == "Pierna" || n == "Pezuña";
                 bool arm = n == "Brazo bajo armadura" || n == "Brazal" || n == "Guantelete" ||
                            n == "Brazo" || n == "Mano" || n == "Guardabrazo" ||
-                           n == "Escudo heráldico" || n == "Espada de entrenamiento";
+                           n == "Escudo heráldico" || n == "Espada de entrenamiento" || n == "Garrote del guardián" || n == "Cuchilla del explorador";
                 if (leg) piece.SetParent(left ? leftHip : rightHip, true);
                 else if (arm) piece.SetParent(left ? leftShoulder : rightShoulder, true);
             }
@@ -60,7 +73,7 @@ namespace Magasa.Forest
             if (dt <= 0f) return;
             if (delta.sqrMagnitude > 7f)
             {
-                blend = measured = 0f;
+                ResetPose();
                 phase = 0f;
                 StepPose(0f, dt);
                 return;
@@ -68,8 +81,9 @@ namespace Magasa.Forest
 
             float speed = new Vector2(delta.x, delta.z).magnitude / dt;
             // Do not cycle the feet while the knight is airborne.
-            if (knight && transform.parent.TryGetComponent(out CharacterController body) && !body.isGrounded)
-                speed = 0f;
+            airborne = knight && transform.parent.TryGetComponent(out CharacterController body) && !body.isGrounded;
+            airVertical = Mathf.Clamp(delta.y / dt, -8f, 6f);
+            if (airborne) speed = 0f;
             StepPose(speed, dt);
         }
 
@@ -88,7 +102,42 @@ namespace Magasa.Forest
             leftShoulder.localRotation = Quaternion.Euler(-(knight ? 18f : 26f) * arm, 0f, 0f);
             rightShoulder.localRotation = Quaternion.Euler((knight ? 22f : 26f) * arm, 0f, 0f);
             float bob = (.022f + .022f * run) * (1f - Mathf.Cos(phase * 2f)) * .5f * blend;
-            transform.localPosition = rest + new Vector3(.012f * step, bob, 0f);
+            modeRun = Mathf.MoveTowards(modeRun, run, dt * 5f);
+            airBlend = Mathf.MoveTowards(airBlend, airborne ? 1f : 0f, dt * 9f);
+            transform.localRotation = Quaternion.Euler(modeRun * 10f, 0f, -step * (2f + 2f * modeRun));
+
+            if (airBlend > .001f)
+            {
+                float rise = Mathf.InverseLerp(-5f, 4f, airVertical);
+                leftHip.localRotation = Quaternion.Slerp(leftHip.localRotation, Quaternion.Euler(Mathf.Lerp(-17f,-38f,rise),0,0), airBlend);
+                rightHip.localRotation = Quaternion.Slerp(rightHip.localRotation, Quaternion.Euler(Mathf.Lerp(13f,25f,rise),0,0), airBlend);
+                leftShoulder.localRotation = Quaternion.Slerp(leftShoulder.localRotation, Quaternion.Euler(-34f,0,-12f), airBlend);
+                rightShoulder.localRotation = Quaternion.Slerp(rightShoulder.localRotation, Quaternion.Euler(-46f,0,14f), airBlend);
+                transform.localRotation = Quaternion.Slerp(transform.localRotation, Quaternion.Euler(Mathf.Lerp(-7f,9f,rise),0,0), airBlend);
+            }
+
+            float lunge = 0f;
+            if (attackLeft > 0f)
+            {
+                attackLeft = Mathf.Max(0f, attackLeft - dt);
+                float t = AttackProgress;
+                float wind = t < .34f ? Mathf.SmoothStep(0f,1f,t/.34f) :
+                    Mathf.SmoothStep(1f,0f,(t-.34f)/.22f);
+                float cut = t < .31f ? 0f : t < .53f ?
+                    Mathf.SmoothStep(0f,1f,(t-.31f)/.22f) : Mathf.SmoothStep(1f,0f,(t-.53f)/.47f);
+                rightShoulder.localRotation *= Quaternion.Euler(-72f * wind + 68f * cut, -25f * wind - 68f * cut, 26f * wind - 49f * cut);
+                leftShoulder.localRotation *= Quaternion.Euler(-22f * wind - 24f * cut, 18f * cut, 10f * cut);
+                transform.localRotation *= Quaternion.Euler(-8f * wind + 13f * cut, 22f * wind - 32f * cut, 0f);
+                lunge = (knight ? .095f : .19f) * cut;
+                bob *= 1f - .55f * cut;
+            }
+            if (flinch > 0f)
+            {
+                flinch = Mathf.Max(0f, flinch - dt);
+                transform.localRotation *= Quaternion.Euler(-21f * (flinch / .27f),0,7f * (flinch / .27f));
+                lunge -= .11f * (flinch / .27f);
+            }
+            transform.localPosition = rest + new Vector3(.012f * step, bob, lunge);
         }
     }
 }

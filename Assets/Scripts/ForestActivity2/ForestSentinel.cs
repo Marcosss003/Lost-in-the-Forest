@@ -14,13 +14,15 @@ namespace Magasa.Forest
         private Vector3 patrolTarget;
         private Vector3 lastSignal;
         private bool alert;
-        private float alertUntil, staggerUntil;
+        private float alertUntil, staggerUntil, attackAt, nextAttack;
+        private ForestWalkCycle pose;
         private bool scout, staggered;
         private int waypoint;
 
         internal void Configure(Renderer mesh, bool isScout)
         {
             surface = mesh;
+            pose = GetComponentInChildren<ForestWalkCycle>();
             scout = isScout;
             patrolColor = scout ? new Color(.26f, .19f, .35f) : new Color(.25f, .15f, .10f);
             color = new MaterialPropertyBlock();
@@ -31,6 +33,8 @@ namespace Magasa.Forest
             home = ground;
             staggered = false;
             staggerUntil = 0f;
+            attackAt = nextAttack = 0f;
+            if (pose) pose.ResetPose();
             transform.position = ground + Vector3.up;
             waypoint = 0;
             patrolTarget = Waypoint(waypoint);
@@ -51,16 +55,30 @@ namespace Magasa.Forest
             float distance = offset.magnitude;
             bool clear = distance <= 17f && HasLineOfSight(player, target);
             Vector3 flat = ForestSession.Horizontal(offset);
-            if (distance < 1.45f && clear) return true;
-            bool sees = distance < (scout ? 10f : 13f) && clear &&
-                        Vector3.Dot(transform.forward, flat.normalized) > 0.38f;
+            if (attackAt > 0f)
+            {
+                if (flat.sqrMagnitude > .025f) transform.rotation = Quaternion.RotateTowards(transform.rotation,
+                    Quaternion.LookRotation(flat), 560f * delta);
+                if (Time.time < attackAt) return false;
+                attackAt = 0f;
+                if (clear && distance < 1.85f) return true;
+            }
+            if (clear && distance < 1.9f && Time.time >= nextAttack)
+            {
+                attackAt = Time.time + .32f;
+                nextAttack = Time.time + .79f;
+                if (pose) pose.Swing();
+                return false;
+            }
+            bool sees = distance < (scout ? 12f : 15f) && clear &&
+                        (distance < 6.5f || Vector3.Dot(transform.forward, flat.normalized) > .20f);
             // Running gives away your position sooner, even outside the visual cone.
             bool hears = player.Running && distance < (scout ? 16f : 10f) && Mathf.Abs(offset.y) < 3f;
             bool withinPatrol = ForestSession.Horizontal(transform.position - home).sqrMagnitude < 24f * 24f;
             if ((sees || hears) && withinPatrol)
             {
                 lastSignal = target;
-                alertUntil = Time.time + 2.8f;
+                alertUntil = Time.time + 3.5f;
                 SetAlert(true);
             }
             else if (alert && (!withinPatrol || Time.time >= alertUntil)) SetAlert(false);
@@ -91,7 +109,7 @@ namespace Magasa.Forest
         {
             Vector3 offset = transform.position - (player.transform.position + Vector3.up * .9f);
             distance = offset.magnitude;
-            return !staggered && distance < 2.45f &&
+            return !staggered && distance < 2.60f &&
                    Vector3.Dot(player.transform.forward, ForestSession.Horizontal(offset).normalized) > .40f &&
                    HasLineOfSight(player, player.transform.position + Vector3.up * .9f);
         }
@@ -99,6 +117,8 @@ namespace Magasa.Forest
         internal void Stagger()
         {
             staggered = true;
+            attackAt = 0f;
+            if (pose) pose.Recoil();
             staggerUntil = Time.time + 2.7f;
             SetAlert(false);
         }

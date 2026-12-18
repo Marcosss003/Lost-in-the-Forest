@@ -24,6 +24,12 @@ namespace Magasa.Forest
             P(r,material,"Bordado de la capa",0,1.04f,-.260f,.155f,.155f,.024f,Gold,PrimitiveType.Cube,0,0,45);
             P(r,material,"Cuartel interior",0,1.04f,-.277f,.086f,.086f,.015f,Iron,PrimitiveType.Cube,0,0,45);
             P(r,material,"Ribete del manto",0,.626f,-.25f,.578f,.043f,.044f,Gold);
+            Plate(r,material,"Pliegue izquierdo",new Vector3(-.143f,1.35f,-.251f),.016f,new Color(.31f,.044f,.092f),
+                new Vector2(-.063f,0),new Vector2(.057f,0),new Vector2(-.013f,-.688f),new Vector2(-.138f,-.688f));
+            Plate(r,material,"Pliegue derecho",new Vector3(.144f,1.35f,-.25f),.016f,new Color(.52f,.097f,.147f),
+                new Vector2(-.054f,0),new Vector2(.062f,0),new Vector2(.139f,-.688f),new Vector2(.015f,-.688f));
+            P(r,material,"Broche izquierdo",-.162f,1.402f,.114f,.091f,.091f,.057f,Gold,PrimitiveType.Sphere);
+            P(r,material,"Broche derecho",.162f,1.402f,.114f,.091f,.091f,.057f,Gold,PrimitiveType.Sphere);
             P(r,material,"Costura dorsal",0,.82f,-.257f,.031f,.30f,.018f,new Color(.31f,.055f,.08f));
             P(r,material,"Placa del pecho",0,1.28f,.190f,.18f,.155f,.050f,Edge,PrimitiveType.Cube,0,0,45);
             P(r,material,"Caida del tabardo",0,.77f,.191f,.26f,.34f,.045f,Red);
@@ -109,6 +115,13 @@ namespace Magasa.Forest
                 P(r,material,"Capucha violeta",0,faceY+.173f,.017f,.397f,.145f,.414f,trim,PrimitiveType.Sphere);
                 P(r,material,"Bolsa",.188f,-.331f,-.128f,.178f,.203f,.16f,tunic,PrimitiveType.Sphere);
                 P(r,material,"Pañuelo explorador",0,faceY-.208f,.092f,.302f,.100f,.313f,trim,PrimitiveType.Sphere);
+                P(r,material,"Cinta de la capucha",0,faceY+.128f,.194f,.295f,.05f,.077f,Gold);
+                var tool=Root(r,"Cuchilla del explorador");
+                tool.localPosition=new Vector3(.347f,-.396f,.158f);
+                tool.localRotation=Quaternion.Euler(12,0,-12);
+                P(tool,material,"Mango",0,-.011f,.023f,.061f,.147f,.069f,Iron);
+                Plate(tool,material,"Punta",Vector3.up*.04f,.039f,Edge,new Vector2(-.048f,0),new Vector2(.071f,0),
+                     new Vector2(.043f,.205f),new Vector2(-.04f,.284f),new Vector2(-.064f,.14f));
                 P(r,material,"Colgante de hueso",.052f,-.046f,.226f,.065f,.095f,.04f,Bone,PrimitiveType.Cube,0,0,32);
             }
             else
@@ -117,6 +130,12 @@ namespace Magasa.Forest
                 P(r,material,"Cresta del guardián",0,faceY+.186f,-.02f,.093f,.168f,.247f,trim,PrimitiveType.Sphere);
                 P(r,material,"Correa del guardián",.025f,-.126f,.207f,.104f,.40f,.035f,trim,PrimitiveType.Cube,0,0,-37);
                 P(r,material,"Guardabrazo",.396f,-.286f,.106f,.182f,.167f,.195f,Iron,PrimitiveType.Cube,-16,0,12);
+                var tool=Root(r,"Garrote del guardián");
+                tool.localPosition=new Vector3(.423f,-.385f,.16f);
+                tool.localRotation=Quaternion.Euler(18,0,-15);
+                P(tool,material,"Empuñadura de madera",0,.03f,0,.094f,.25f,.089f,tunic);
+                P(tool,material,"Cabeza reforzada",0,.213f,0,.162f,.27f,.15f,trim,PrimitiveType.Cube,0,12,4);
+                P(tool,material,"Aro de la maza",0,.279f,0,.175f,.041f,.163f,Iron);
                 P(r,material,"Placa del guardián",-.195f,-.059f,-.173f,.242f,.28f,.052f,trim,PrimitiveType.Cube,0,16,-12);
             }
             r.gameObject.AddComponent<ForestWalkCycle>().Bind(false);
@@ -176,7 +195,6 @@ namespace Magasa.Forest
             block.SetColor("_BaseColor",tint);
             block.SetColor("_Color",tint);
             r.SetPropertyBlock(block);
-            r.gameObject.AddComponent<ForestWalkCycle>().Bind(true);
             return r;
         }
     }

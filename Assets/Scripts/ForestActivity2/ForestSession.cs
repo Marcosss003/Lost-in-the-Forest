@@ -50,7 +50,8 @@ namespace Magasa.Forest
         private ForestWalker walker;
         private readonly ForestSentinel[] goblins = new ForestSentinel[GoblinCount];
         private readonly Vector3[] patrolHomes = new Vector3[GoblinCount];
-        private float nextStrike;
+        private float nextStrike, pendingStrikeAt;
+        private ForestWalkCycle playerPose;
         private Transform exit;
         private Transform result;
         private TextMesh resultText;
@@ -76,7 +77,7 @@ namespace Magasa.Forest
             var player = new GameObject("Explorador");
             player.transform.SetParent(transform, false);
             player.layer = 2; // The camera ignores the player body during its obstruction cast.
-            ForestBlockout.Knight(player.transform, enemyMaterial);
+            playerPose = ForestBlockout.Knight(player.transform, enemyMaterial).GetComponent<ForestWalkCycle>();
             var controller = player.AddComponent<CharacterController>();
             controller.height = 1.8f;
             controller.radius = 0.32f;
@@ -152,26 +153,37 @@ namespace Magasa.Forest
                 Win();
                 return;
             }
-            if (Cursor.lockState != CursorLockMode.Locked) return;
+            if (Cursor.lockState != CursorLockMode.Locked) { pendingStrikeAt = 0f; return; }
+            if (pendingStrikeAt > 0f && Time.time >= pendingStrikeAt)
+            {
+                pendingStrikeAt = 0f;
+                ResolveStrike();
+            }
             if (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame &&
                 Time.time >= nextStrike)
             {
                 nextStrike = Time.time + 0.65f;
-                ForestSentinel closest = null;
-                float closestDistance = 2.45f;
-                foreach (ForestSentinel goblin in goblins)
-                {
-                    if (!goblin.CanBeHit(walker, out float distance) || distance >= closestDistance) continue;
-                    closestDistance = distance;
-                    closest = goblin;
-                }
-                if (closest) closest.Stagger();
+                pendingStrikeAt = Time.time + .235f;
+                if (playerPose) playerPose.Swing();
             }
             foreach (ForestSentinel goblin in goblins)
             {
                 if ((goblin.transform.position - walker.transform.position).sqrMagnitude > 55f * 55f) continue;
                 if (goblin.Tick(walker, Time.deltaTime)) { Lose(); break; }
             }
+        }
+
+        private void ResolveStrike()
+        {
+            ForestSentinel closest = null;
+            float closestDistance = 2.6f;
+            foreach (ForestSentinel goblin in goblins)
+            {
+                if (!goblin.CanBeHit(walker, out float distance) || distance >= closestDistance) continue;
+                closestDistance = distance;
+                closest = goblin;
+            }
+            if (closest) closest.Stagger();
         }
 
         private void Lose()
@@ -206,7 +218,8 @@ namespace Magasa.Forest
             state = State.Playing;
             walker.Place(start, Horizontal(exit.position - start));
             for (int i = 0; i < goblins.Length; i++) goblins[i].ResetAt(patrolHomes[i]);
-            nextStrike = 0f;
+            nextStrike = pendingStrikeAt = 0f;
+            if (playerPose) playerPose.ResetPose();
             result.gameObject.SetActive(false);
             walker.SetPlaying(true);
         }
