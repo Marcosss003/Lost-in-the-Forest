@@ -42,8 +42,8 @@ namespace Magasa.Forest
         {
             fallTime = 0f;
             heavyFall = heavy;
-            fallDuration = heavy ? 1.17f : .91f;
-            fallSide = heavy ? -1f : 1f;
+            fallDuration = knight ? 1.28f : (heavy ? 1.17f : .91f);
+            fallSide = knight || !heavy ? 1f : -1f;
             fallOrigin = transform.localPosition;
             fallBody = transform.localRotation;
             fallLeftLeg = leftHip.localRotation;
@@ -78,6 +78,13 @@ namespace Magasa.Forest
             rightShoulder.localRotation = Quaternion.Slerp(fallRightArm,
                 Quaternion.Euler(-42f + 55f * down, 19f * down, 22f + 27f * down - 12f * impact), hit);
 
+            if (knight)
+            {
+                // El escudo abre hacia el suelo al ceder el brazo.
+                leftShoulder.localRotation *= Quaternion.Euler(0f, -23f * down, -13f * down);
+                if (cape) cape.localRotation = Quaternion.Euler(18f * down, 5f * down, 9f * down);
+            }
+
             float recoil = hit * .14f + down * (heavyFall ? .31f : .43f);
             transform.localPosition = fallOrigin + new Vector3(fallSide * down * .16f,
                 -.08f * hit - .61f * down + .055f * impact, -recoil);
@@ -89,8 +96,18 @@ namespace Magasa.Forest
             if (!float.IsPositiveInfinity(lowest))
             {
                 Vector3 support = transform.position;
-                support.y = transform.parent.position.y - 1f;
-                ForestSentinel.TryFloor(support, out float floor);
+                support.y = transform.parent.position.y - (knight ? 0f : 1f);
+                float floor = support.y;
+                if (knight)
+                {
+                    if (Physics.Raycast(support + Vector3.up * .4f, Vector3.down, out RaycastHit ground,
+                            8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                        floor = ground.point.y;
+                }
+                else
+                {
+                    ForestSentinel.TryFloor(support, out floor);
+                }
                 floor += .015f;
                 float correction = floor - lowest;
                 float touch = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.56f, .80f, t));
@@ -109,6 +126,7 @@ namespace Magasa.Forest
                 transform.localRotation = Quaternion.identity;
                 leftHip.localRotation = rightHip.localRotation = Quaternion.identity;
                 leftShoulder.localRotation = rightShoulder.localRotation = Quaternion.identity;
+                if (cape) cape.localRotation = Quaternion.identity;
                 fallMeshes = null;
             }
             fallTime = -1f;

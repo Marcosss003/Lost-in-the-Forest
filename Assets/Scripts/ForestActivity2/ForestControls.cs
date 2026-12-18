@@ -28,14 +28,16 @@ namespace Magasa.Forest
         private static readonly Color AltRow = new Color(.09f, .14f, .12f);
         private static readonly Color Shadow = new Color(0f, 0f, 0f, .35f);
 
+        private ForestSession session;
         private Transform player;
         private Vector3 start;
         private bool expanded = true;
         private bool autoHidePending = true;
         private GUIStyle titleStyle, actionStyle, keyStyle, captionStyle;
 
-        internal void SetStart(Transform actor, Vector3 position)
+        internal void Configure(ForestSession game, Transform actor, Vector3 position)
         {
+            session = game;
             player = actor;
             start = position;
         }
@@ -61,14 +63,33 @@ namespace Magasa.Forest
         private void OnGUI()
         {
             EnsureStyles();
-            float scale = Mathf.Min(1f, Screen.width / (PanelWidth + 40f), Screen.height / (PanelHeight + 40f));
+            float scale = Mathf.Min(1f, Screen.width / (PanelWidth + 40f), Screen.height / (PanelHeight + 85f));
             Matrix4x4 previousMatrix = GUI.matrix;
             Color previousColor = GUI.color;
             GUI.matrix *= Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             GUI.color = Color.white;
-            DrawPanel(20f, 20f);
+            DrawHealthBar(Screen.width / scale - 154f, 20f);
+
+            // En una ventana muy estrecha, baja la guía para dejar visible la vida.
+            float panelY = Screen.width / scale < PanelWidth + 175f ? 65f : 20f;
+            DrawPanel(20f, panelY);
             GUI.matrix = previousMatrix;
             GUI.color = previousColor;
+        }
+
+        private void DrawHealthBar(float x, float y)
+        {
+            if (!session) return;
+            Fill(new Rect(x, y, 134f, 42f), Pine);
+            Fill(new Rect(x, y, 134f, 2f), Amber);
+            GUI.Label(new Rect(x + 10f, y + 6f, 42f, 29f), "VIDA", captionStyle);
+            for (int i = 0; i < ForestSession.MaxHealth; i++)
+            {
+                var slot = new Rect(x + 57f + i * 22f, y + 11f, 17f, 20f);
+                Fill(slot, Border);
+                slot = new Rect(slot.x + 1f, slot.y + 1f, slot.width - 2f, slot.height - 2f);
+                Fill(slot, i < session.RemainingHealth ? new Color(.93f, .34f, .22f) : AltRow);
+            }
         }
 
         private void DrawPanel(float x, float y)

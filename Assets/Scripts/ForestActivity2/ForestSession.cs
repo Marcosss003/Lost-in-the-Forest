@@ -44,8 +44,11 @@ namespace Magasa.Forest
 
     public sealed class ForestSession : MonoBehaviour
     {
-        private enum State { Playing, Caught, Won }
+        private enum State { Playing, Fallen, Recovering, Won }
         private const int GoblinCount = 12;
+        internal const int MaxHealth = 3;
+        private const float HitGraceSeconds = .8f;
+        private const float DefeatMessageDelay = 1.4f;
         private const float TempleRadius = 4f;
         private const float TempleHeightTolerance = 5f;
         private const float ActiveGoblinRadius = 55f;
@@ -64,6 +67,9 @@ namespace Magasa.Forest
         private Vector3 start;
         private Vector3 enemyOrigin;
         private float resetAt;
+        private float nextDamageAt;
+        private float defeatMessageAt;
+        internal int RemainingHealth { get; private set; } = MaxHealth;
         private float minimumY;
 
         internal void Configure(Transform startMarker, Transform exitMarker, Transform enemyMarker, Camera view)
@@ -105,7 +111,7 @@ namespace Magasa.Forest
                 goblins[i].Configure(tunic, scout);
             }
 
-            gameObject.AddComponent<ForestControls>().SetStart(player.transform, start);
+            gameObject.AddComponent<ForestControls>().Configure(this, player.transform, start);
 
             result = new GameObject("Final del recorrido").transform;
             result.SetParent(transform, false);
@@ -141,7 +147,13 @@ namespace Magasa.Forest
                 return;
             }
 
-            if (state == State.Caught)
+            if (state == State.Fallen)
+            {
+                if (!result.gameObject.activeSelf && Time.time >= defeatMessageAt)
+                    ShowResult("Has caído en el bosque\nPulsa R para volver al inicio");
+                return;
+            }
+            if (state == State.Recovering)
             {
                 if (Time.time >= resetAt) ResetRun();
                 return;
@@ -149,7 +161,10 @@ namespace Magasa.Forest
             if (state == State.Won) return;
             if (walker.transform.position.y < minimumY)
             {
-                Lose();
+                state = State.Recovering;
+                walker.SetPlaying(false);
+                ShowResult("Fuera del sendero");
+                resetAt = Time.time + 1.15f;
                 return;
             }
 
@@ -181,7 +196,9 @@ namespace Magasa.Forest
             foreach (ForestSentinel goblin in goblins)
             {
                 if ((goblin.transform.position - walker.transform.position).sqrMagnitude > ActiveGoblinRadius * ActiveGoblinRadius) continue;
-                if (goblin.Tick(walker, Time.deltaTime)) { Lose(); break; }
+                if (!goblin.Tick(walker, Time.deltaTime)) continue;
+                TakeDamage(Time.time);
+                if (state == State.Fallen) break;
             }
         }
 
@@ -198,12 +215,24 @@ namespace Magasa.Forest
             if (closest) closest.TakeHit();
         }
 
-        private void Lose()
+        private void TakeDamage(float now)
         {
-            state = State.Caught;
+            if (state != State.Playing || now < nextDamageAt) return;
+
+            RemainingHealth--;
+            // Varios goblins pueden atacar a la vez, pero no quitan toda la vida en un instante.
+            nextDamageAt = now + HitGraceSeconds;
+            pendingStrikeAt = 0f;
+            if (RemainingHealth > 0)
+            {
+                if (playerPose) playerPose.Recoil();
+                return;
+            }
+
+            state = State.Fallen;
             walker.SetPlaying(false);
-            ShowResult("Te ha atrapado un goblin");
-            resetAt = Time.time + 1.15f;
+            if (playerPose) playerPose.Fall(true);
+            defeatMessageAt = now + DefeatMessageDelay;
         }
 
         private void Win()
@@ -228,6 +257,8 @@ namespace Magasa.Forest
         private void ResetRun()
         {
             state = State.Playing;
+            RemainingHealth = MaxHealth;
+            nextDamageAt = defeatMessageAt = 0f;
             walker.Place(start, Horizontal(exit.position - start));
             for (int i = 0; i < goblins.Length; i++) goblins[i].ResetAt(patrolHomes[i]);
             nextStrike = pendingStrikeAt = 0f;
