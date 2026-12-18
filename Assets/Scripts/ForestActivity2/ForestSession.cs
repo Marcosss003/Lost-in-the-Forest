@@ -38,7 +38,8 @@ namespace Magasa.Forest
         private enum State { Playing, Caught, Won }
         private State state;
         private ForestWalker walker;
-        private ForestSentinel sentinel;
+        private readonly ForestSentinel[] goblins = new ForestSentinel[2];
+        private float nextStrike;
         private Transform exit;
         private Transform result;
         private TextMesh resultText;
@@ -63,6 +64,8 @@ namespace Magasa.Forest
 
             var player = new GameObject("Explorador");
             player.transform.SetParent(transform, false);
+            player.layer = 2; // The camera ignores the player body during its obstruction cast.
+            ForestBlockout.Knight(player.transform, enemyMaterial);
             var controller = player.AddComponent<CharacterController>();
             controller.height = 1.8f;
             controller.radius = 0.32f;
@@ -74,19 +77,20 @@ namespace Magasa.Forest
             walker = player.AddComponent<ForestWalker>();
             walker.Configure(controller, view.transform);
 
-            var actor = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            actor.name = "Vigilante del bosque (placeholder)";
-            actor.transform.SetParent(transform, false);
-            actor.GetComponent<Collider>().enabled = false;
-            sentinel = actor.AddComponent<ForestSentinel>();
-            var enemyRenderer = actor.GetComponent<Renderer>();
-            if (enemyMaterial) enemyRenderer.sharedMaterial = enemyMaterial;
-            sentinel.Configure(enemyRenderer);
+            for (int i = 0; i < goblins.Length; i++)
+            {
+                bool scout = i == 1;
+                var actor = new GameObject(scout ? "Goblin explorador" : "Goblin guardián");
+                actor.transform.SetParent(transform, false);
+                Renderer tunic = ForestBlockout.Goblin(actor.transform, enemyMaterial, scout);
+                goblins[i] = actor.AddComponent<ForestSentinel>();
+                goblins[i].Configure(tunic, scout);
+            }
 
             var sign = new GameObject("Objetivo en el escenario");
             sign.transform.SetParent(transform, false);
             sign.transform.position = start + Vector3.ClampMagnitude(Horizontal(exit.position - start), 4f) + Vector3.up * 1.9f;
-            var signText = MakeText(sign, "Llega al templo\nWASD · Ratón · Espacio para saltar\nMayús para correr\nR: reiniciar · Esc: liberar ratón", 0.026f);
+            var signText = MakeText(sign, "Llega al templo\nWASD · Ratón · Espacio para saltar\nMayús: correr · F: espada\nR: reiniciar · Esc: liberar ratón", 0.026f);
             signText.color = new Color(1f, 0.97f, 0.77f);
             sign.transform.rotation = Quaternion.LookRotation(Horizontal(sign.transform.position - start));
 
@@ -117,7 +121,7 @@ namespace Magasa.Forest
 
         private void Update()
         {
-            if (!walker || !sentinel) return;
+            if (!walker || !goblins[0] || !goblins[1]) return;
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
             { ResetRun(); return; }
 
@@ -136,14 +140,31 @@ namespace Magasa.Forest
                 Win();
                 return;
             }
-            if (sentinel.Tick(walker, Time.deltaTime)) Lose();
+            if (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame &&
+                Time.time >= nextStrike)
+            {
+                nextStrike = Time.time + 0.65f;
+                ForestSentinel closest = null;
+                float closestDistance = 2.45f;
+                foreach (ForestSentinel goblin in goblins)
+                {
+                    if (!goblin.CanBeHit(walker, out float distance) || distance >= closestDistance) continue;
+                    closestDistance = distance;
+                    closest = goblin;
+                }
+                if (closest) closest.Stagger();
+            }
+            foreach (ForestSentinel goblin in goblins)
+            {
+                if (goblin.Tick(walker, Time.deltaTime)) { Lose(); break; }
+            }
         }
 
         private void Lose()
         {
             state = State.Caught;
             walker.SetPlaying(false);
-            ShowResult("Te ha atrapado el vigilante");
+            ShowResult("Te ha atrapado un goblin");
             resetAt = Time.time + 1.15f;
         }
 
@@ -170,7 +191,9 @@ namespace Magasa.Forest
         {
             state = State.Playing;
             walker.Place(start, Horizontal(exit.position - start));
-            sentinel.ResetAt(enemyOrigin);
+            goblins[0].ResetAt(enemyOrigin);
+            goblins[1].ResetAt(FindGround(enemyOrigin + new Vector3(-9f, 0f, -16f)));
+            nextStrike = 0f;
             result.gameObject.SetActive(false);
             walker.SetPlaying(true);
         }

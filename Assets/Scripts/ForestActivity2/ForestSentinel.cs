@@ -6,7 +6,7 @@ namespace Magasa.Forest
     public sealed class ForestSentinel : MonoBehaviour
     {
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        private static readonly Color PatrolColor = new Color(0.42f, 0.17f, 0.12f);
+        private Color patrolColor;
         private static readonly Color AlertColor = new Color(0.92f, 0.23f, 0.12f);
         private Renderer surface;
         private MaterialPropertyBlock color;
@@ -14,18 +14,23 @@ namespace Magasa.Forest
         private Vector3 patrolTarget;
         private Vector3 lastSignal;
         private bool alert;
-        private float alertUntil;
+        private float alertUntil, staggerUntil;
+        private bool scout, staggered;
         private int waypoint;
 
-        internal void Configure(Renderer mesh)
+        internal void Configure(Renderer mesh, bool isScout)
         {
             surface = mesh;
+            scout = isScout;
+            patrolColor = scout ? new Color(.26f, .19f, .35f) : new Color(.25f, .15f, .10f);
             color = new MaterialPropertyBlock();
         }
 
         internal void ResetAt(Vector3 ground)
         {
             home = ground;
+            staggered = false;
+            staggerUntil = 0f;
             transform.position = ground + Vector3.up;
             waypoint = 0;
             patrolTarget = Waypoint(waypoint);
@@ -35,16 +40,22 @@ namespace Magasa.Forest
 
         internal bool Tick(ForestWalker player, float delta)
         {
+            if (staggered)
+            {
+                if (Time.time < staggerUntil) return false;
+                staggered = false;
+                SetAlert(false);
+            }
             Vector3 target = player.transform.position + Vector3.up * 0.85f;
             Vector3 offset = target - transform.position;
             float distance = offset.magnitude;
             bool clear = distance <= 17f && HasLineOfSight(player, target);
             Vector3 flat = ForestSession.Horizontal(offset);
             if (distance < 1.45f && clear) return true;
-            bool sees = distance < 13f && clear &&
+            bool sees = distance < (scout ? 10f : 13f) && clear &&
                         Vector3.Dot(transform.forward, flat.normalized) > 0.38f;
             // Running gives away your position sooner, even outside the visual cone.
-            bool hears = player.Running && distance < 15f && Mathf.Abs(offset.y) < 3f;
+            bool hears = player.Running && distance < (scout ? 16f : 10f) && Mathf.Abs(offset.y) < 3f;
             if (sees || hears)
             {
                 lastSignal = target;
@@ -62,7 +73,7 @@ namespace Magasa.Forest
             }
 
             Vector3 heading = toward.normalized;
-            float step = Mathf.Min(toward.magnitude, (alert ? 4.8f : 2.25f) * delta);
+            float step = Mathf.Min(toward.magnitude, (alert ? (scout ? 5.2f : 4.6f) : (scout ? 2.6f : 2.0f)) * delta);
             if (!TryStep(heading, step, delta))
             {
                 Vector3 side = Quaternion.Euler(0f, 48f, 0f) * heading;
@@ -73,6 +84,22 @@ namespace Magasa.Forest
                 }
             }
             return false;
+        }
+
+        internal bool CanBeHit(ForestWalker player, out float distance)
+        {
+            Vector3 offset = transform.position - (player.transform.position + Vector3.up * .9f);
+            distance = offset.magnitude;
+            return !staggered && distance < 2.45f &&
+                   Vector3.Dot(player.transform.forward, ForestSession.Horizontal(offset).normalized) > .40f &&
+                   HasLineOfSight(player, player.transform.position + Vector3.up * .9f);
+        }
+
+        internal void Stagger()
+        {
+            staggered = true;
+            staggerUntil = Time.time + 2.7f;
+            SetAlert(false);
         }
 
         private bool HasLineOfSight(ForestWalker player, Vector3 target)
@@ -111,7 +138,9 @@ namespace Magasa.Forest
         private void SetAlert(bool active)
         {
             alert = active;
-            color.SetColor(BaseColor, active ? AlertColor : PatrolColor);
+            Color tint = staggered ? new Color(.78f, .69f, .18f) : active ? AlertColor : patrolColor;
+            color.SetColor(BaseColor, tint);
+            color.SetColor("_Color", tint);
             surface.SetPropertyBlock(color);
         }
     }

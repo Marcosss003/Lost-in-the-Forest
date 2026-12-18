@@ -15,6 +15,7 @@ namespace Magasa.Forest
         private float pitch, yaw, fall;
         private Vector3 movement;
         private bool playing;
+        private Transform cameraPivot;
         internal Transform View { get; private set; }
         internal bool Running { get; private set; }
 
@@ -22,8 +23,10 @@ namespace Magasa.Forest
         {
             body = controller;
             View = camera;
-            camera.SetParent(transform, false);
-            camera.localPosition = Vector3.up * 1.63f;
+            cameraPivot = new GameObject("Pivote de cámara").transform;
+            cameraPivot.SetParent(transform, false);
+            cameraPivot.localPosition = Vector3.up * 1.52f;
+            camera.SetParent(cameraPivot, false);
             camera.localRotation = Quaternion.identity;
         }
 
@@ -32,7 +35,7 @@ namespace Magasa.Forest
             body.enabled = false;
             transform.position = position;
             yaw = forward.sqrMagnitude > 0.001f ? Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg : 0f;
-            pitch = 0f;
+            pitch = 8f;
             fall = -2f;
             movement = Vector3.zero;
             Running = false;
@@ -91,7 +94,18 @@ namespace Magasa.Forest
         private void ApplyLook()
         {
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            View.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        }
+
+        private void LateUpdate()
+        {
+            if (!cameraPivot || !View) return;
+            Vector3 offset = new Vector3(0.52f, 0.18f, -3.2f);
+            Vector3 cast = cameraPivot.TransformDirection(offset);
+            if (Physics.SphereCast(cameraPivot.position, 0.17f, cast.normalized, out RaycastHit hit,
+                cast.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                offset *= Mathf.Max(0.08f, (hit.distance - 0.14f) / cast.magnitude);
+            View.localPosition = offset;
         }
 
         private static void SetCursor(bool locked)
