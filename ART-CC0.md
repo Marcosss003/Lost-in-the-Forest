@@ -9,4 +9,4 @@ El caballero y los dos goblins de **Lost in the Forest 0.2** son modelos low pol
 
 Los packs incluyen modelos animados en GLB y versiones estáticas en OBJ/MTL. Se distribuyen por separado; no necesitas descargarlos para jugar.
 
-Los créditos de los recursos de Quaternius que se usaron en versiones anteriores se conservan en el historial del repositorio.
+
