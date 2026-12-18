@@ -2,14 +2,14 @@ using UnityEngine;
 
 namespace Magasa.Forest
 {
-    // Preview only: visual locomotion does not change hit detection or movement.
+    // La pose es visual: los scripts de juego siguen controlando el movimiento y el alcance.
     internal sealed class ForestWalkCycle : MonoBehaviour
     {
         private Transform leftHip, rightHip, leftShoulder, rightShoulder;
         private Vector3 previous, rest;
         private bool knight, ready;
         private float phase, blend, measured;
-        private float stride, attackLeft, attackDuration, flinch, airBlend, airVertical, modeRun;
+        private float stride, attackLeft, attackDuration, flinch, airBlend, airVertical, runBlend;
         private bool airborne;
 
         internal float AttackProgress => attackDuration <= 0f ? 0f : Mathf.Clamp01(1f - attackLeft / attackDuration);
@@ -80,7 +80,7 @@ namespace Magasa.Forest
             }
 
             float speed = new Vector2(delta.x, delta.z).magnitude / dt;
-            // Do not cycle the feet while the knight is airborne.
+            // En el aire, las piernas pasan a una pose de salto en lugar de seguir dando pasos.
             airborne = knight && transform.parent.TryGetComponent(out CharacterController body) && !body.isGrounded;
             airVertical = Mathf.Clamp(delta.y / dt, -8f, 6f);
             if (airborne) speed = 0f;
@@ -102,9 +102,9 @@ namespace Magasa.Forest
             leftShoulder.localRotation = Quaternion.Euler(-(knight ? 18f : 26f) * arm, 0f, 0f);
             rightShoulder.localRotation = Quaternion.Euler((knight ? 22f : 26f) * arm, 0f, 0f);
             float bob = (.022f + .022f * run) * (1f - Mathf.Cos(phase * 2f)) * .5f * blend;
-            modeRun = Mathf.MoveTowards(modeRun, run, dt * 5f);
+            runBlend = Mathf.MoveTowards(runBlend, run, dt * 5f);
             airBlend = Mathf.MoveTowards(airBlend, airborne ? 1f : 0f, dt * 9f);
-            transform.localRotation = Quaternion.Euler(modeRun * 10f, 0f, -step * (2f + 2f * modeRun));
+            transform.localRotation = Quaternion.Euler(runBlend * 10f, 0f, -step * (2f + 2f * runBlend));
 
             if (airBlend > .001f)
             {

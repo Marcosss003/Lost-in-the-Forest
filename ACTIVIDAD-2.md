@@ -1,34 +1,32 @@
 # Lost in the Forest · Actividad 2
 
-Un caballero atraviesa el bosque hasta llegar al templo. El escenario es el de la Actividad 1: se conservan el terreno, el sendero y el punto de llegada. La diferencia es que ahora se puede jugar de principio a fin: cinco goblins patrullan distintos tramos del camino y el jugador decide cuándo rodearlos, cuándo correr y cuándo usar la espada para ganar espacio.
+Un caballero atraviesa el bosque hasta llegar al templo. El terreno y el sendero vienen de la primera actividad. Ahora hay cinco goblins repartidos en distintos tramos: el camino sigue siendo el mismo, pero toca decidir cuándo seguir andando, cuándo correr y cuándo apartarse de una patrulla.
 
-## Arrancar y jugar
+## Jugar
 
-Abre `Assets/Scenes/PrincipalForest.unity` en la versión de Unity indicada por el proyecto y pulsa **Play**. Si el cursor queda libre, haz clic en la vista Game.
+Abre `Assets/Scenes/PrincipalForest.unity` y pulsa **Play**. En la versión de Windows, abre `LostInTheForest.exe` sin sacarlo de su carpeta. Si el cursor queda libre, haz clic sobre el juego.
 
-| Control | Acción |
+| Tecla | Acción |
 | --- | --- |
-| WASD o flechas | Desplazarse |
+| WASD o flechas | Mover al caballero |
 | Ratón | Orientar la cámara |
-| Espacio | Saltar |
 | Mayús izquierda | Correr hacia delante |
-| F | Aturdir con la espada al goblin más cercano que tengas enfrente |
+| Espacio | Saltar |
+| F | Usar la espada |
 | R | Volver al comienzo |
 | Esc | Liberar el ratón |
 
-El **guardián**, más ancho y con hombrera, ve desde más lejos. El **explorador**, con capucha violeta, reacciona antes al esprint y persigue más deprisa. Si te alcanzan, la partida se reinicia. Al llegar al templo aparece el aviso de victoria; no hace falta derrotar a todos los enemigos.
+El **explorador** lleva una capucha violeta, oye mejor y corre más. El **guardián**, más ancho y armado con un garrote, te ve de más lejos. Si un goblin levanta el arma, todavía puedes apartarte o interrumpir su ataque con la espada. El objetivo es llegar al templo; no tienes que derrotarlos a todos.
 
-## Qué cambié y por qué
+## Cómo funciona
 
-- **Lectura de los personajes.** El caballero se reconoce de espaldas por la capa carmesí y de perfil por el escudo y el yelmo. Los goblins tienen orejas puntiagudas, colmillos y perfiles distintos. Las cinco patrullas se reparten junto al sendero, con espacio para esquivarlas. Son modelos provisionales hechos con geometría en Unity, sin animaciones ni recursos de personajes de terceros.
-- **Apoyo con el terreno.** Se revisaron 230 pinos, troncos y tocones de la escena. Se bajaron 131 pinos y 35 troncos que quedaban separados del suelo. Se mantuvieron sus posiciones horizontales, el tamaño del terreno y el recorrido de la Actividad 1.
-- **Código.** `ForestSession` inicia la partida y comprueba la victoria; `ForestWalker` lleva los controles y la cámara; `ForestSentinel` se encarga de las patrullas y persecuciones; `ForestBlockout` construye los modelos. Los avisos son elementos del escenario, no un HUD.
+- `ForestSession` inicia la partida, reparte las patrullas y gestiona la victoria, la derrota y el reinicio. El golpe se resuelve cuando avanza el movimiento de la espada, no en el instante en que se pulsa **F**.
+- `ForestWalker` lleva los controles y la cámara. `ForestSentinel` decide cuándo patrullar, seguir un rastro o atacar. La persecución tiene un límite para que un goblin no te siga por todo el mapa.
+- `ForestBlockout` construye los modelos. `ForestWalkCycle` mueve sus brazos y piernas según el desplazamiento real. Las poses cambian al correr, saltar o atacar sin cambiar el tamaño de las colisiones.
+- Se revisaron 230 elementos del bosque. Se corrigió la altura de 131 pinos y 35 troncos sin moverlos a otro sitio ni ampliar el terreno.
 
-## Comprobar antes de entregar
+## Verificación
 
-1. Abrir la escena y verificar el inicio, el movimiento, el giro de cámara y el salto.
-2. Seguir el sendero hasta el templo. Comprobar que no hay colisiones que impidan terminar la partida y que las patrullas se pueden rodear.
-3. Probar un aturdimiento con **F** y una captura. Comprobar el reinicio automático y, después de ganar, probar **R**.
-4. Capturar gameplay real en un vídeo de máximo tres minutos. La entrega requiere también los enlaces públicos al proyecto y a la versión jugable; comprobar que se abren sin iniciar sesión antes de entregarlos.
+Una prueba automática hizo que el caballero recorriera **323 metros con colisiones** y activara la victoria en el templo. También comprobó el reinicio, la alternancia de los pasos, el salto y la carrera del caballero, el seguimiento goblin y la posibilidad de interrumpir un ataque. Esta prueba no sustituye una partida manual con teclado y ratón.
 
-Para la fase siguiente quedan las animaciones, el HUD, el sonido y el arte definitivo.
+Para el vídeo conviene mostrar el inicio, una persecución, el uso de la espada y la llegada al templo. El vídeo no debe pasar de tres minutos.

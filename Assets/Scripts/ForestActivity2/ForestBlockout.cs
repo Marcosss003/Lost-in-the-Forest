@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Magasa.Forest
 {
-    // Geometry-only prototypes. No textures, imported characters or animation.
+    // Piezas del caballero y los goblins construidas con geometría simple.
     internal static class ForestBlockout
     {
         private static readonly Color Steel = new Color(.53f,.65f,.73f);

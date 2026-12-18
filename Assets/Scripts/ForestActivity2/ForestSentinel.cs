@@ -55,6 +55,7 @@ namespace Magasa.Forest
             float distance = offset.magnitude;
             bool clear = distance <= 17f && HasLineOfSight(player, target);
             Vector3 flat = ForestSession.Horizontal(offset);
+            // Durante la preparación del golpe, el jugador aún puede esquivar o aturdir.
             if (attackAt > 0f)
             {
                 if (flat.sqrMagnitude > .025f) transform.rotation = Quaternion.RotateTowards(transform.rotation,
@@ -72,8 +73,9 @@ namespace Magasa.Forest
             }
             bool sees = distance < (scout ? 12f : 15f) && clear &&
                         (distance < 6.5f || Vector3.Dot(transform.forward, flat.normalized) > .20f);
-            // Running gives away your position sooner, even outside the visual cone.
+            // Un esprint delata al jugador aunque esté fuera del campo de visión.
             bool hears = player.Running && distance < (scout ? 16f : 10f) && Mathf.Abs(offset.y) < 3f;
+            // Cada goblin vuelve a su zona si la persecución se alarga demasiado.
             bool withinPatrol = ForestSession.Horizontal(transform.position - home).sqrMagnitude < 24f * 24f;
             if ((sees || hears) && withinPatrol)
             {

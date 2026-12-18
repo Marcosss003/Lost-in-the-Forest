@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace Magasa.Forest
 {
-    // Binds the gameplay to the markers already placed in the academic scene.
+    // Los marcadores de la escena original siguen siendo el punto de partida.
     internal static class ForestEntry
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -14,7 +14,7 @@ namespace Magasa.Forest
             SceneManager.sceneLoaded += Enter;
         }
 
-        // Also handle Play in the Editor when Unity keeps the first scene loaded.
+        // En el Editor, Play puede empezar con la escena ya cargada.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnterInitialScene()
         {
@@ -76,7 +76,7 @@ namespace Magasa.Forest
 
             var player = new GameObject("Explorador");
             player.transform.SetParent(transform, false);
-            player.layer = 2; // The camera ignores the player body during its obstruction cast.
+            player.layer = 2; // Evita que la cámara choque con el propio personaje.
             playerPose = ForestBlockout.Knight(player.transform, enemyMaterial).GetComponent<ForestWalkCycle>();
             var controller = player.AddComponent<CharacterController>();
             controller.height = 1.8f;
@@ -147,7 +147,7 @@ namespace Magasa.Forest
             if (walker.transform.position.y < minimumY) { Lose(); return; }
 
             Vector3 fromExit = walker.transform.position - exitGround;
-            // World-space distance keeps the original marker prefab and needs no trigger collider.
+            // El templo gana por proximidad; así no depende del collider del marcador.
             if (Horizontal(fromExit).sqrMagnitude <= 16f && Mathf.Abs(fromExit.y) <= 5f)
             {
                 Win();
@@ -163,6 +163,7 @@ namespace Magasa.Forest
                 Time.time >= nextStrike)
             {
                 nextStrike = Time.time + 0.65f;
+                // El impacto coincide con el arco de la espada, no con la pulsación.
                 pendingStrikeAt = Time.time + .235f;
                 if (playerPose) playerPose.Swing();
             }
@@ -206,7 +207,7 @@ namespace Magasa.Forest
         private void ShowResult(string message)
         {
             Transform view = walker.View;
-            // A world-space sign, not a HUD or a second scene.
+            // El aviso aparece delante de la cámara sin cargar otra escena.
             result.position = view.position + view.forward * 1.45f;
             result.rotation = view.rotation;
             resultText.text = message;
@@ -226,7 +227,7 @@ namespace Magasa.Forest
 
         private Vector3 PatrolHome(int index)
         {
-            // Five encounters spaced along the route, without a wall of enemies at the temple.
+            // Reparte los encuentros para no bloquear el acceso al templo.
             float progress = (index + 1f) / (goblins.Length + 1f);
             Vector3 center = Vector3.Lerp(start, exitGround, progress);
             var terrain = Terrain.activeTerrain;
@@ -261,7 +262,7 @@ namespace Magasa.Forest
                 }
             }
 
-            // Prefer a clear verge rather than spawning directly in the centre of the trail.
+            // Busca un lateral despejado para que el jugador pueda rodear la patrulla.
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 float offset = preferred * (4.5f + attempt * 1.15f) * (attempt % 2 == 0 ? 1f : -1f);
