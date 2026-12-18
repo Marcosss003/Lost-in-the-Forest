@@ -21,7 +21,11 @@ namespace Magasa.Forest
             P(r,material,"Hebilla",0,.89f,.222f,.13f,.095f,.035f,Gold);
             Plate(r,material,"Capa",new Vector3(0,1.39f,-.218f),.055f,Red,
                 new Vector2(-.22f,0),new Vector2(.22f,0),new Vector2(.31f,-.80f),new Vector2(-.31f,-.80f));
-            P(r,material,"Insignia de la capa",0,1.06f,-.258f,.121f,.121f,.023f,Gold,PrimitiveType.Cube,0,0,45);
+            P(r,material,"Bordado de la capa",0,1.04f,-.260f,.155f,.155f,.024f,Gold,PrimitiveType.Cube,0,0,45);
+            P(r,material,"Cuartel interior",0,1.04f,-.277f,.086f,.086f,.015f,Iron,PrimitiveType.Cube,0,0,45);
+            P(r,material,"Ribete del manto",0,.626f,-.25f,.578f,.043f,.044f,Gold);
+            P(r,material,"Costura dorsal",0,.82f,-.257f,.031f,.30f,.018f,new Color(.31f,.055f,.08f));
+            P(r,material,"Placa del pecho",0,1.28f,.190f,.18f,.155f,.050f,Edge,PrimitiveType.Cube,0,0,45);
             P(r,material,"Caida del tabardo",0,.77f,.191f,.26f,.34f,.045f,Red);
             P(r,material,"Casco",0,1.67f,0,.41f,.43f,.40f,Steel,PrimitiveType.Sphere);
             P(r,material,"Barbote",0,1.575f,.073f,.31f,.18f,.31f,Steel);
@@ -32,6 +36,8 @@ namespace Magasa.Forest
             {
                 P(r,material,"Remache del casco",s*.17f,1.67f,.14f,.05f,.05f,.04f,Gold,PrimitiveType.Sphere);
                 P(r,material,"Hombrera",s*.36f,1.32f,0,.29f,.22f,.33f,Steel,PrimitiveType.Sphere);
+                P(r,material,"Reborde de hombrera",s*.372f,1.264f,-.015f,.283f,.066f,.32f,Iron,PrimitiveType.Sphere);
+                P(r,material,"Perno dorado",s*.397f,1.277f,-.15f,.058f,.058f,.058f,Gold,PrimitiveType.Sphere);
                 P(r,material,"Brazo bajo armadura",s*.43f,1.14f,.01f,.16f,.32f,.18f,Iron,PrimitiveType.Cube,0,0,s*7);
                 P(r,material,"Brazal",s*.45f,.99f,.105f,.19f,.24f,.20f,Steel,PrimitiveType.Cube,-23);
                 P(r,material,"Guantelete",s*.46f,.90f,.17f,.15f,.14f,.16f,Iron,PrimitiveType.Sphere);
@@ -86,7 +92,9 @@ namespace Magasa.Forest
                     new Vector2(0,-.069f),new Vector2(.07f,.065f),new Vector2(.29f,.143f),new Vector2(.13f,-.059f));
                 P(ear,material,"Interior",.121f,.025f,.035f,.138f,.054f,.015f,shadow,PrimitiveType.Sphere,0,0,24);
                 P(r,material,"Cuenca oscura",s*.091f,faceY+.045f,.271f,.104f,.069f,.072f,shadow,PrimitiveType.Sphere,0,0,-s*18);
+                P(r,material,"Ceja prominente",s*.095f,faceY+.084f,.296f,.112f,.037f,.067f,shadow,PrimitiveType.Cube,0,0,s*13);
                 P(r,material,"Ojo ambar",s*.091f,faceY+.044f,.307f,.060f,.037f,.024f,Gold);
+                P(r,material,"Pómulo",s*.139f,faceY-.024f,.244f,.107f,.065f,.093f,skin,PrimitiveType.Sphere);
                 P(r,material,"Pupila",s*.089f,faceY+.044f,.322f,.019f,.029f,.014f,Iron);
                 P(r,material,"Colmillo",s*.093f,faceY-.099f,.302f,.04f,.092f,.046f,Bone,PrimitiveType.Sphere,0,0,-s*12);
                 P(r,material,"Hombro",s*(width*.47f+.027f),-.015f,.015f,.19f,.24f,.21f,trim,PrimitiveType.Sphere);
@@ -99,12 +107,16 @@ namespace Magasa.Forest
             {
                 P(r,material,"Capucha violeta",0,faceY+.173f,.017f,.397f,.145f,.414f,trim,PrimitiveType.Sphere);
                 P(r,material,"Bolsa",.188f,-.331f,-.128f,.178f,.203f,.16f,tunic,PrimitiveType.Sphere);
+                P(r,material,"Pañuelo explorador",0,faceY-.208f,.092f,.302f,.100f,.313f,trim,PrimitiveType.Sphere);
+                P(r,material,"Colgante de hueso",.052f,-.046f,.226f,.065f,.095f,.04f,Bone,PrimitiveType.Cube,0,0,32);
             }
             else
             {
                 P(r,material,"Hombrera del guardián",-.331f,.073f,-.019f,.27f,.207f,.30f,Iron,PrimitiveType.Sphere);
                 P(r,material,"Cresta del guardián",0,faceY+.186f,-.02f,.093f,.168f,.247f,trim,PrimitiveType.Sphere);
                 P(r,material,"Correa del guardián",.025f,-.126f,.207f,.104f,.40f,.035f,trim,PrimitiveType.Cube,0,0,-37);
+                P(r,material,"Guardabrazo",.396f,-.286f,.106f,.182f,.167f,.195f,Iron,PrimitiveType.Cube,-16,0,12);
+                P(r,material,"Placa del guardián",-.195f,-.059f,-.173f,.242f,.28f,.052f,trim,PrimitiveType.Cube,0,16,-12);
             }
             return surface;
         }

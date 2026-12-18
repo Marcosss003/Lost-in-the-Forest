@@ -1,6 +1,6 @@
 # Lost in the Forest · Actividad 2
 
-Un caballero atraviesa el bosque hasta llegar al templo. El escenario es el de la Actividad 1: se conservan el terreno, el sendero y el punto de llegada. La diferencia es que ahora se puede jugar de principio a fin: dos goblins patrullan el camino y el jugador decide cuándo rodearlos, cuándo correr y cuándo usar la espada para ganar espacio.
+Un caballero atraviesa el bosque hasta llegar al templo. El escenario es el de la Actividad 1: se conservan el terreno, el sendero y el punto de llegada. La diferencia es que ahora se puede jugar de principio a fin: cinco goblins patrullan distintos tramos del camino y el jugador decide cuándo rodearlos, cuándo correr y cuándo usar la espada para ganar espacio.
 
 ## Arrancar y jugar
 
@@ -20,7 +20,7 @@ El **guardián**, más ancho y con hombrera, ve desde más lejos. El **explorado
 
 ## Qué cambié y por qué
 
-- **Lectura de los personajes.** El caballero se reconoce de espaldas por la capa carmesí y de perfil por el escudo y el yelmo. Los goblins tienen orejas puntiagudas, colmillos y perfiles distintos. Son modelos provisionales hechos con geometría en Unity, sin animaciones ni recursos de personajes de terceros.
+- **Lectura de los personajes.** El caballero se reconoce de espaldas por la capa carmesí y de perfil por el escudo y el yelmo. Los goblins tienen orejas puntiagudas, colmillos y perfiles distintos. Las cinco patrullas se reparten junto al sendero, con espacio para esquivarlas. Son modelos provisionales hechos con geometría en Unity, sin animaciones ni recursos de personajes de terceros.
 - **Apoyo con el terreno.** Se revisaron 230 pinos, troncos y tocones de la escena. Se bajaron 131 pinos y 35 troncos que quedaban separados del suelo. Se mantuvieron sus posiciones horizontales, el tamaño del terreno y el recorrido de la Actividad 1.
 - **Código.** `ForestSession` inicia la partida y comprueba la victoria; `ForestWalker` lleva los controles y la cámara; `ForestSentinel` se encarga de las patrullas y persecuciones; `ForestBlockout` construye los modelos. Los avisos son elementos del escenario, no un HUD.
 

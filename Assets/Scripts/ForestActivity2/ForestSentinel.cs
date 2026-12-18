@@ -56,7 +56,7 @@ namespace Magasa.Forest
                         Vector3.Dot(transform.forward, flat.normalized) > 0.38f;
             // Running gives away your position sooner, even outside the visual cone.
             bool hears = player.Running && distance < (scout ? 16f : 10f) && Mathf.Abs(offset.y) < 3f;
-            if (sees || hears)
+            bool withinPatrol = ForestSession.Horizontal(transform.position - home).sqrMagnitude < 24f * 24f;
             {
                 lastSignal = target;
                 alertUntil = Time.time + 2.8f;

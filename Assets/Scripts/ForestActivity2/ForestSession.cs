@@ -45,9 +45,11 @@ namespace Magasa.Forest
     public sealed class ForestSession : MonoBehaviour
     {
         private enum State { Playing, Caught, Won }
+        private const int GoblinCount = 5;
         private State state;
         private ForestWalker walker;
-        private readonly ForestSentinel[] goblins = new ForestSentinel[2];
+        private readonly ForestSentinel[] goblins = new ForestSentinel[GoblinCount];
+        private readonly Vector3[] patrolHomes = new Vector3[GoblinCount];
         private float nextStrike;
         private Transform exit;
         private Transform result;
@@ -88,8 +90,9 @@ namespace Magasa.Forest
 
             for (int i = 0; i < goblins.Length; i++)
             {
-                bool scout = i == 1;
-                var actor = new GameObject(scout ? "Goblin explorador" : "Goblin guardián");
+                bool scout = i % 2 == 0;
+                patrolHomes[i] = PatrolHome(i);
+                var actor = new GameObject($"{(scout ? "Goblin explorador" : "Goblin guardián")} {i+1}");
                 actor.transform.SetParent(transform, false);
                 Renderer tunic = ForestBlockout.Goblin(actor.transform, enemyMaterial, scout);
                 goblins[i] = actor.AddComponent<ForestSentinel>();
@@ -130,7 +133,7 @@ namespace Magasa.Forest
 
         private void Update()
         {
-            if (!walker || !goblins[0] || !goblins[1]) return;
+            if (!walker || !goblins[GoblinCount - 1]) return;
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
             { ResetRun(); return; }
 
@@ -166,6 +169,7 @@ namespace Magasa.Forest
             }
             foreach (ForestSentinel goblin in goblins)
             {
+                if ((goblin.transform.position - walker.transform.position).sqrMagnitude > 55f * 55f) continue;
                 if (goblin.Tick(walker, Time.deltaTime)) { Lose(); break; }
             }
         }
@@ -201,11 +205,58 @@ namespace Magasa.Forest
         {
             state = State.Playing;
             walker.Place(start, Horizontal(exit.position - start));
-            goblins[0].ResetAt(enemyOrigin);
-            goblins[1].ResetAt(FindGround(enemyOrigin + new Vector3(-9f, 0f, -16f)));
+            for (int i = 0; i < goblins.Length; i++) goblins[i].ResetAt(patrolHomes[i]);
             nextStrike = 0f;
             result.gameObject.SetActive(false);
             walker.SetPlaying(true);
+        }
+
+        private Vector3 PatrolHome(int index)
+        {
+            // Five encounters spaced along the route, without a wall of enemies at the temple.
+            float progress = (index + 1f) / (goblins.Length + 1f);
+            Vector3 center = Vector3.Lerp(start, exitGround, progress);
+            var terrain = Terrain.activeTerrain;
+            Vector3 heading = Horizontal(exitGround - start).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, heading);
+            float preferred = index % 2 == 0 ? 1f : -1f;
+            Vector3 road = center;
+            if (terrain)
+            {
+                var data = terrain.terrainData;
+                int dirt = System.Array.FindIndex(data.terrainLayers,
+                    layer => layer && layer.name.IndexOf("Dirt", System.StringComparison.OrdinalIgnoreCase) >= 0);
+                if (dirt >= 0)
+                {
+                    Vector3 origin = terrain.transform.position;
+                    Vector3 dimensions = data.size;
+                    float best = float.NegativeInfinity;
+                    for (int longitudinal = -8; longitudinal <= 8; longitudinal += 4)
+                    for (int lateral = -60; lateral <= 60; lateral += 2)
+                    {
+                        Vector3 trial = center + heading * longitudinal + side * lateral;
+                        Vector3 local = trial - origin;
+                        if (local.x < 0f || local.z < 0f || local.x >= dimensions.x || local.z >= dimensions.z) continue;
+                        int x = Mathf.Clamp(Mathf.RoundToInt(local.x / dimensions.x * (data.alphamapWidth - 1)), 0, data.alphamapWidth - 1);
+                        int z = Mathf.Clamp(Mathf.RoundToInt(local.z / dimensions.z * (data.alphamapHeight - 1)), 0, data.alphamapHeight - 1);
+                        float weight = data.GetAlphamaps(x, z, 1, 1)[0, 0, dirt];
+                        float score = weight - .0025f * Mathf.Abs(lateral) - .009f * Mathf.Abs(longitudinal);
+                        if (score <= best) continue;
+                        best = score;
+                        road = trial;
+                    }
+                }
+            }
+
+            // Prefer a clear verge rather than spawning directly in the centre of the trail.
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                float offset = preferred * (4.5f + attempt * 1.15f) * (attempt % 2 == 0 ? 1f : -1f);
+                Vector3 p = FindGround(road + side * offset);
+                if (!Physics.CheckCapsule(p + Vector3.up*.39f, p + Vector3.up*1.35f, .29f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return p;
+            }
+            return FindGround(road);
         }
 
         private void OnDestroy()
