@@ -17,6 +17,7 @@ namespace Magasa.Forest
         internal void UseImportedMotion(ForestGoblinMotion model) => importedGoblin = model;
         private float previousHeading, turnOffset, turnBlend, turnPhase;
         private bool hasHeading;
+        private float fallTime = -1f;
 
         internal float AttackProgress => attackDuration <= 0f ? 0f : Mathf.Clamp01(1f - attackLeft / attackDuration);
         internal bool Attacking => attackLeft > 0f;
@@ -28,11 +29,15 @@ namespace Magasa.Forest
         }
 
         internal void Recoil() { flinch = .27f; attackLeft = 0f; }
+        internal void Fall() => fallTime = 0f;
+
         internal void ResetPose()
         {
             attackLeft = flinch = airBlend = blend = measured = runBlend = 0f;
             turnOffset = turnBlend = turnPhase = phase = 0f;
             airborne = hasHeading = false;
+            if (fallTime >= 0f) transform.localRotation = Quaternion.identity;
+            fallTime = -1f;
             if (transform.parent) previous = transform.parent.position;
         }
 
@@ -84,6 +89,17 @@ namespace Magasa.Forest
             previous = position;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            if (fallTime >= 0f)
+            {
+                float before = fallTime;
+                fallTime = Mathf.Min(.9f, fallTime + dt);
+                if (fallTime > before)
+                {
+                    if (!importedGoblin || !importedGoblin.PlayFall(fallTime / .9f))
+                        transform.localRotation = Quaternion.Euler(0f, 0f, 83f * Mathf.SmoothStep(0f, 1f, fallTime / .9f));
+                }
+                return;
+            }
             if (delta.sqrMagnitude > 7f)
             {
                 ResetPose();

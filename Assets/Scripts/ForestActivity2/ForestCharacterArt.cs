@@ -89,10 +89,10 @@ namespace Magasa.Forest
 
     internal sealed class ForestGoblinMotion : MonoBehaviour
     {
-        private enum Pose { Idle, Walk, Run, Attack, Stagger }
+        private enum Pose { Idle, Walk, Run, Attack, Stagger, Death }
 
-        private readonly AnimationClip[] clips = new AnimationClip[5];
-        private readonly AnimationClipPlayable[] tracks = new AnimationClipPlayable[5];
+        private readonly AnimationClip[] clips = new AnimationClip[6];
+        private readonly AnimationClipPlayable[] tracks = new AnimationClipPlayable[6];
         private Animator animator;
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
@@ -113,6 +113,7 @@ namespace Magasa.Forest
                     case "Run": clips[(int)Pose.Run] = clip; break;
                     case "Attack": clips[(int)Pose.Attack] = clip; break;
                     case "HitRecieve": clips[(int)Pose.Stagger] = clip; break;
+                    case "Death": clips[(int)Pose.Death] = clip; break;
                 }
             }
             return clips[(int)Pose.Idle] && clips[(int)Pose.Walk] &&
@@ -166,6 +167,21 @@ namespace Magasa.Forest
                 if (clips[i]) mixer.SetInputWeight(i, Mathf.MoveTowards(mixer.GetInputWeight(i),
                     i == next ? 1f : 0f, dt * 12f));
             graph.Evaluate(dt);
+        }
+
+        internal bool PlayFall(float progress)
+        {
+            int death = (int)Pose.Death;
+            AnimationClip clip = clips[death];
+            if (!clip) return false;
+            if (!graph.IsValid()) CreateGraph();
+            currentPose = death;
+            for (int i = 0; i < clips.Length; i++)
+                if (clips[i]) mixer.SetInputWeight(i, i == death ? 1f : 0f);
+            tracks[death].SetSpeed(0);
+            tracks[death].SetTime(progress * Mathf.Max(0f, clip.length - 1f / 60f));
+            graph.Evaluate(0f);
+            return true;
         }
 
         private void OnDestroy()

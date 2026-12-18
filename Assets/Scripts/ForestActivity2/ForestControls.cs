@@ -6,7 +6,7 @@ namespace Magasa.Forest
     internal sealed class ForestControls : MonoBehaviour
     {
         private static readonly string[] Keys = { "WASD / flechas", "Ratón", "Mayús", "Espacio", "F", "R" };
-        private static readonly string[] Actions = { "Moverse", "Girar y mirar", "Correr hacia delante", "Saltar", "Usar la espada", "Volver al inicio" };
+        private static readonly string[] Actions = { "Moverse", "Girar y mirar", "Correr hacia delante", "Saltar", "Derrotar goblins", "Volver al inicio" };
         private static readonly Color Ink = new Color(.93f, .95f, .89f);
         private static readonly Color Gold = new Color(.98f, .80f, .43f);
         private static readonly Color Panel = new Color(.04f, .08f, .07f, .95f);

@@ -45,7 +45,7 @@ namespace Magasa.Forest
     public sealed class ForestSession : MonoBehaviour
     {
         private enum State { Playing, Caught, Won }
-        private const int GoblinCount = 8;
+        private const int GoblinCount = 12;
         private State state;
         private ForestWalker walker;
         private readonly ForestSentinel[] goblins = new ForestSentinel[GoblinCount];
@@ -179,7 +179,7 @@ namespace Magasa.Forest
                 closestDistance = distance;
                 closest = goblin;
             }
-            if (closest) closest.Stagger();
+            if (closest) closest.TakeHit();
         }
 
         private void Lose()
@@ -265,7 +265,7 @@ namespace Magasa.Forest
                 bool nearAnotherPatrol = false;
                 for (int i = 0; i < index; i++)
                 {
-                    if (Horizontal(p - patrolHomes[i]).sqrMagnitude >= 22f * 22f) continue;
+                    if (Horizontal(p - patrolHomes[i]).sqrMagnitude >= 16f * 16f) continue;
                     nearAnotherPatrol = true;
                     break;
                 }

@@ -18,6 +18,8 @@ namespace Magasa.Forest
         private ForestWalkCycle pose;
         private bool scout, staggered;
         private int waypoint;
+        private int health;
+        internal bool Defeated => health == 0;
 
         internal void Configure(Renderer mesh, bool isScout)
         {
@@ -33,6 +35,7 @@ namespace Magasa.Forest
         internal void ResetAt(Vector3 ground)
         {
             home = ground;
+            health = scout ? 1 : 2;
             staggered = false;
             staggerUntil = 0f;
             attackAt = nextAttack = 0f;
@@ -46,6 +49,7 @@ namespace Magasa.Forest
 
         internal bool Tick(ForestWalker player, float delta)
         {
+            if (Defeated) return false;
             if (staggered)
             {
                 if (Time.time < staggerUntil) return false;
@@ -113,17 +117,32 @@ namespace Magasa.Forest
         {
             Vector3 offset = transform.position - (player.transform.position + Vector3.up * .9f);
             distance = offset.magnitude;
-            return !staggered && distance < 2.60f &&
+            return !Defeated && distance < 2.60f &&
                    Vector3.Dot(player.transform.forward, ForestSession.Horizontal(offset).normalized) > .40f &&
                    HasLineOfSight(player, player.transform.position + Vector3.up * .9f);
         }
 
-        internal void Stagger()
+        internal void TakeHit()
+        {
+            if (Defeated) return;
+            health--;
+            if (Defeated)
+            {
+                attackAt = 0f;
+                staggered = false;
+                SetAlert(false);
+                if (pose) pose.Fall();
+                return;
+            }
+            Stagger();
+        }
+
+        private void Stagger()
         {
             staggered = true;
             attackAt = 0f;
             if (pose) pose.Recoil();
-            staggerUntil = Time.time + 2.7f;
+            staggerUntil = Time.time + .95f;
             SetAlert(false);
         }
 
