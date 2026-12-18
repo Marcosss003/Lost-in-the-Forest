@@ -11,6 +11,12 @@ namespace Magasa.Forest
         private float phase, blend, measured;
         private float stride, attackLeft, attackDuration, flinch, airBlend, airVertical, runBlend;
         private bool airborne;
+        private Transform cape;
+        private ForestGoblinMotion importedGoblin;
+        internal bool HasImportedGoblin => importedGoblin;
+        internal void UseImportedMotion(ForestGoblinMotion model) => importedGoblin = model;
+        private float previousHeading, turnOffset, turnBlend, turnPhase;
+        private bool hasHeading;
 
         internal float AttackProgress => attackDuration <= 0f ? 0f : Mathf.Clamp01(1f - attackLeft / attackDuration);
         internal bool Attacking => attackLeft > 0f;
@@ -22,11 +28,18 @@ namespace Magasa.Forest
         }
 
         internal void Recoil() { flinch = .27f; attackLeft = 0f; }
-        internal void ResetPose() { attackLeft = flinch = airBlend = blend = measured = 0f; airborne = false; }
+        internal void ResetPose()
+        {
+            attackLeft = flinch = airBlend = blend = measured = runBlend = 0f;
+            turnOffset = turnBlend = turnPhase = phase = 0f;
+            airborne = hasHeading = false;
+            if (transform.parent) previous = transform.parent.position;
+        }
 
         internal void Bind(bool isKnight)
         {
             knight = isKnight;
+            cape = transform.Find("Manto");
             rest = transform.localPosition;
             previous = transform.parent.position;
             stride = knight ? 29f : 34f;
@@ -45,9 +58,9 @@ namespace Magasa.Forest
                 string n = piece.name;
                 bool left = piece.localPosition.x < 0f;
                 bool leg = n == "Muslo" || n == "Rodillera" || n == "Greba" || n == "Bota" ||
-                           n == "Pierna" || n == "Pezuña";
+                           n == "Pierna" || n == "Pezuña" || n == "Resalte de greba" || n == "Vendas";
                 bool arm = n == "Brazo bajo armadura" || n == "Brazal" || n == "Guantelete" ||
-                           n == "Brazo" || n == "Mano" || n == "Guardabrazo" ||
+                           n == "Brazo" || n == "Mano" || n == "Guardabrazo" || n == "Aro del brazo" ||
                            n == "Escudo heráldico" || n == "Espada de entrenamiento" || n == "Garrote del guardián" || n == "Cuchilla del explorador";
                 if (leg) piece.SetParent(left ? leftHip : rightHip, true);
                 else if (arm) piece.SetParent(left ? leftShoulder : rightShoulder, true);
@@ -84,7 +97,21 @@ namespace Magasa.Forest
             airborne = knight && transform.parent.TryGetComponent(out CharacterController body) && !body.isGrounded;
             airVertical = Mathf.Clamp(delta.y / dt, -8f, 6f);
             if (airborne) speed = 0f;
+            if (knight) ReadTurn(transform.parent.eulerAngles.y, dt);
             StepPose(speed, dt);
+        }
+
+        // La cámara apunta al instante. El cuerpo termina el giro con un paso corto.
+        internal void ReadTurn(float heading, float dt)
+        {
+            float change = hasHeading ? Mathf.DeltaAngle(previousHeading, heading) : 0f;
+            previousHeading = heading;
+            hasHeading = true;
+            turnOffset = Mathf.Clamp(turnOffset - change, -44f, 44f);
+            turnOffset = Mathf.MoveTowards(turnOffset, 0f, (Attacking ? 540f : 220f) * dt);
+            float effort = Mathf.Clamp01((Mathf.Abs(change) / dt - 18f) / 135f + Mathf.Abs(turnOffset) / 42f);
+            turnBlend = Mathf.MoveTowards(turnBlend, effort, (effort > turnBlend ? 10f : 4.5f) * dt);
+            turnPhase = turnBlend > .01f ? Mathf.Repeat(turnPhase + 12f * dt, 2f * Mathf.PI) : 0f;
         }
 
         internal void StepPose(float speed, float dt)
@@ -105,6 +132,13 @@ namespace Magasa.Forest
             runBlend = Mathf.MoveTowards(runBlend, run, dt * 5f);
             airBlend = Mathf.MoveTowards(airBlend, airborne ? 1f : 0f, dt * 9f);
             transform.localRotation = Quaternion.Euler(runBlend * 10f, 0f, -step * (2f + 2f * runBlend));
+
+            float pivot = turnBlend * (1f - blend) * (1f - airBlend);
+            float pivotStep = Mathf.Sin(turnPhase) * pivot;
+            leftHip.localRotation *= Quaternion.Euler(13f * pivotStep, -9f * pivot, 0f);
+            rightHip.localRotation *= Quaternion.Euler(-13f * pivotStep, 9f * pivot, 0f);
+            leftShoulder.localRotation *= Quaternion.Euler(6f * pivotStep, 0f, 0f);
+            rightShoulder.localRotation *= Quaternion.Euler(-8f * pivotStep, 0f, 0f);
 
             if (airBlend > .001f)
             {
@@ -137,7 +171,19 @@ namespace Magasa.Forest
                 transform.localRotation *= Quaternion.Euler(-21f * (flinch / .27f),0,7f * (flinch / .27f));
                 lunge -= .11f * (flinch / .27f);
             }
-            transform.localPosition = rest + new Vector3(.012f * step, bob, lunge);
+            transform.localRotation = Quaternion.Euler(0f, turnOffset, 0f) * transform.localRotation;
+            transform.localPosition = rest + new Vector3(.012f * step, bob + .021f * Mathf.Abs(pivotStep), lunge);
+
+            if (importedGoblin)
+                importedGoblin.Step(measured, Attacking, AttackProgress, flinch / .27f, dt);
+
+            if (cape)
+            {
+                float flutter = Mathf.Sin(phase * 2f) * blend;
+                cape.localRotation = Quaternion.Euler(
+                    4f + 14f * runBlend + 7f * airBlend + 3f * flutter,
+                    -turnOffset * .42f, -turnOffset * .18f);
+            }
         }
     }
 }

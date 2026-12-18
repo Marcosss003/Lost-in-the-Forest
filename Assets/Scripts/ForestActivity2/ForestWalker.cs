@@ -12,7 +12,7 @@ namespace Magasa.Forest
         private const float Gravity = -23f;
 
         private CharacterController body;
-        private float pitch, yaw, fall;
+        private float cameraPitch, cameraYaw, verticalSpeed;
         private Vector3 movement;
         private bool playing;
         private Transform cameraPivot;
@@ -34,9 +34,9 @@ namespace Magasa.Forest
         {
             body.enabled = false;
             transform.position = position;
-            yaw = forward.sqrMagnitude > 0.001f ? Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg : 0f;
-            pitch = 8f;
-            fall = -2f;
+            cameraYaw = forward.sqrMagnitude > 0.001f ? Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg : 0f;
+            cameraPitch = 8f;
+            verticalSpeed = -2f;
             movement = Vector3.zero;
             Running = false;
             ApplyLook();
@@ -67,8 +67,8 @@ namespace Magasa.Forest
             if (mouse != null)
             {
                 Vector2 delta = mouse.delta.ReadValue() * LookSensitivity;
-                yaw = Mathf.Repeat(yaw + delta.x, 360f);
-                pitch = Mathf.Clamp(pitch - delta.y, -79f, 79f);
+                cameraYaw = Mathf.Repeat(cameraYaw + delta.x, 360f);
+                cameraPitch = Mathf.Clamp(cameraPitch - delta.y, -79f, 79f);
                 ApplyLook();
             }
             Vector2 input = Vector2.zero;
@@ -85,16 +85,16 @@ namespace Magasa.Forest
             Vector3 desired = (transform.right * input.x + transform.forward * input.y) *
                               (Running ? RunSpeed : WalkSpeed);
             movement = Vector3.MoveTowards(movement, desired, 27f * Time.deltaTime);
-            if (body.isGrounded && fall < 0f)
-                fall = keys != null && keys.spaceKey.wasPressedThisFrame ? 5.2f : -2.5f;
-            fall = Mathf.Max(fall + Gravity * Time.deltaTime, -28f);
-            body.Move((movement + Vector3.up * fall) * Time.deltaTime);
+            if (body.isGrounded && verticalSpeed < 0f)
+                verticalSpeed = keys != null && keys.spaceKey.wasPressedThisFrame ? 5.2f : -2.5f;
+            verticalSpeed = Mathf.Max(verticalSpeed + Gravity * Time.deltaTime, -28f);
+            body.Move((movement + Vector3.up * verticalSpeed) * Time.deltaTime);
         }
 
         private void ApplyLook()
         {
-            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            transform.rotation = Quaternion.Euler(0f, cameraYaw, 0f);
+            cameraPivot.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
         }
 
         private void LateUpdate()

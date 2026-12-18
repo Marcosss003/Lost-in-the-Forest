@@ -24,7 +24,9 @@ namespace Magasa.Forest
             surface = mesh;
             pose = GetComponentInChildren<ForestWalkCycle>();
             scout = isScout;
-            patrolColor = scout ? new Color(.26f, .19f, .35f) : new Color(.25f, .15f, .10f);
+            patrolColor = pose && pose.HasImportedGoblin
+                ? (scout ? new Color(.93f, 1f, 1f) : new Color(1f, .82f, .66f))
+                : (scout ? new Color(.26f, .19f, .35f) : new Color(.25f, .15f, .10f));
             color = new MaterialPropertyBlock();
         }
 
@@ -161,7 +163,9 @@ namespace Magasa.Forest
         private void SetAlert(bool active)
         {
             alert = active;
-            Color tint = staggered ? new Color(.78f, .69f, .18f) : active ? AlertColor : patrolColor;
+            Color hitTint = pose && pose.HasImportedGoblin ? new Color(1f, 1f, .58f) : new Color(.78f, .69f, .18f);
+            Color alertTint = pose && pose.HasImportedGoblin ? new Color(1f, .62f, .51f) : AlertColor;
+            Color tint = staggered ? hitTint : active ? alertTint : patrolColor;
             color.SetColor(BaseColor, tint);
             color.SetColor("_Color", tint);
             surface.SetPropertyBlock(color);

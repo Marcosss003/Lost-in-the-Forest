@@ -1,6 +1,6 @@
 # Lost in the Forest · Actividad 2
 
-Un caballero atraviesa el bosque hasta llegar al templo. El terreno y el sendero vienen de la primera actividad. Ahora hay cinco goblins repartidos en distintos tramos: el camino sigue siendo el mismo, pero toca decidir cuándo seguir andando, cuándo correr y cuándo apartarse de una patrulla.
+Un caballero atraviesa el bosque hasta llegar al templo. El terreno y el sendero vienen de la primera actividad. Ahora hay ocho goblins repartidos en distintos tramos: el camino sigue siendo el mismo, pero toca decidir cuándo seguir andando, cuándo correr y cuándo apartarse de una patrulla.
 
 ## Jugar
 
@@ -9,21 +9,24 @@ Abre `Assets/Scenes/PrincipalForest.unity` y pulsa **Play**. En la versión de W
 | Tecla | Acción |
 | --- | --- |
 | WASD o flechas | Mover al caballero |
-| Ratón | Orientar la cámara |
+| Ratón | Orientar la cámara y girar al caballero |
 | Mayús izquierda | Correr hacia delante |
 | Espacio | Saltar |
 | F | Usar la espada |
 | R | Volver al comienzo |
+| Tab | Mostrar u ocultar los controles |
 | Esc | Liberar el ratón |
 
-El **explorador** lleva una capucha violeta, oye mejor y corre más. El **guardián**, más ancho y armado con un garrote, te ve de más lejos. Si un goblin levanta el arma, todavía puedes apartarte o interrumpir su ataque con la espada. El objetivo es llegar al templo; no tienes que derrotarlos a todos.
+El **explorador** oye mejor y corre más. El **guardián**, más alto y robusto, te ve de más lejos. Si un goblin levanta el arma, todavía puedes apartarte o interrumpir su ataque con la espada. El objetivo es llegar al templo; no tienes que derrotarlos a todos.
 
 ## Cómo funciona
 
 - `ForestSession` inicia la partida, reparte las patrullas y gestiona la victoria, la derrota y el reinicio. El golpe se resuelve cuando avanza el movimiento de la espada, no en el instante en que se pulsa **F**.
 - `ForestWalker` lleva los controles y la cámara. `ForestSentinel` decide cuándo patrullar, seguir un rastro o atacar. La persecución tiene un límite para que un goblin no te siga por todo el mapa.
-- `ForestBlockout` construye los modelos. `ForestWalkCycle` mueve sus brazos y piernas según el desplazamiento real. Las poses cambian al correr, saltar o atacar sin cambiar el tamaño de las colisiones.
+- `ForestBlockout` construye los modelos. `ForestWalkCycle` mueve sus brazos y piernas según el desplazamiento real. Las poses cambian al correr, saltar, girar o atacar sin cambiar el tamaño de las colisiones.
 - Se revisaron 230 elementos del bosque. Se corrigió la altura de 131 pinos y 35 troncos sin moverlos a otro sitio ni ampliar el terreno.
+
+Los modelos externos y sus licencias se detallan en [ART-CC0.md](ART-CC0.md).
 
 ## Verificación
 

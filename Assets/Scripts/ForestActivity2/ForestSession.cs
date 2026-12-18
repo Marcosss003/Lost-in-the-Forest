@@ -45,7 +45,7 @@ namespace Magasa.Forest
     public sealed class ForestSession : MonoBehaviour
     {
         private enum State { Playing, Caught, Won }
-        private const int GoblinCount = 5;
+        private const int GoblinCount = 8;
         private State state;
         private ForestWalker walker;
         private readonly ForestSentinel[] goblins = new ForestSentinel[GoblinCount];
@@ -74,7 +74,7 @@ namespace Magasa.Forest
             enemyOrigin = FindGround(enemyMarker.position);
             minimumY = Mathf.Min(start.y, exit.position.y, enemyOrigin.y) - 25f;
 
-            var player = new GameObject("Explorador");
+            var player = new GameObject("Caballero");
             player.transform.SetParent(transform, false);
             player.layer = 2; // Evita que la cámara choque con el propio personaje.
             playerPose = ForestBlockout.Knight(player.transform, enemyMaterial).GetComponent<ForestWalkCycle>();
@@ -100,12 +100,7 @@ namespace Magasa.Forest
                 goblins[i].Configure(tunic, scout);
             }
 
-            var sign = new GameObject("Objetivo en el escenario");
-            sign.transform.SetParent(transform, false);
-            sign.transform.position = start + Vector3.ClampMagnitude(Horizontal(exit.position - start), 4f) + Vector3.up * 1.9f;
-            var signText = MakeText(sign, "Llega al templo\nWASD · Ratón · Espacio para saltar\nMayús: correr · F: espada\nR: reiniciar · Esc: liberar ratón", 0.026f);
-            signText.color = new Color(1f, 0.97f, 0.77f);
-            sign.transform.rotation = Quaternion.LookRotation(Horizontal(sign.transform.position - start));
+            gameObject.AddComponent<ForestControls>().SetStart(player.transform, start);
 
             result = new GameObject("Final del recorrido").transform;
             result.SetParent(transform, false);
@@ -262,13 +257,21 @@ namespace Magasa.Forest
                 }
             }
 
-            // Busca un lateral despejado para que el jugador pueda rodear la patrulla.
-            for (int attempt = 0; attempt < 8; attempt++)
+            // Deja libre el camino y evita que dos patrullas arranquen juntas.
+            for (int attempt = 0; attempt < 12; attempt++)
             {
                 float offset = preferred * (4.5f + attempt * 1.15f) * (attempt % 2 == 0 ? 1f : -1f);
                 Vector3 p = FindGround(road + side * offset);
-                if (!Physics.CheckCapsule(p + Vector3.up*.39f, p + Vector3.up*1.35f, .29f,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return p;
+                bool nearAnotherPatrol = false;
+                for (int i = 0; i < index; i++)
+                {
+                    if (Horizontal(p - patrolHomes[i]).sqrMagnitude >= 22f * 22f) continue;
+                    nearAnotherPatrol = true;
+                    break;
+                }
+                if (!nearAnotherPatrol && !Physics.CheckCapsule(p + Vector3.up * .39f,
+                    p + Vector3.up * 1.35f, .29f, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore)) return p;
             }
             return FindGround(road);
         }
