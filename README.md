@@ -2,6 +2,8 @@
 
 *Actividad 2 de Motores de Videojuegos I*
 
+*Proyecto de Marcos Sáenz García · Magasa Interactive*
+
 El sendero del bosque lleva a un templo, pero no está despejado. Algunas patrullas te detectan desde lejos y otras oyen tus pasos cuando corres. Puedes esquivarlas o sacar la espada: no hace falta vencerlas a todas para llegar al templo.
 
 ## Jugar
