@@ -63,7 +63,11 @@ namespace Magasa.Forest
             Keyboard keys = Keyboard.current;
             Mouse mouse = Mouse.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame)
-            { Running = false; SetCursor(false); return; }
+            {
+                Running = false;
+                SetCursor(false);
+                return;
+            }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 Running = false;
@@ -78,18 +82,20 @@ namespace Magasa.Forest
                 cameraPitch = Mathf.Clamp(cameraPitch - delta.y, -79f, 79f);
                 ApplyLook();
             }
-            Vector2 input = Vector2.zero;
-            if (keys != null)
-            {
-                input.x = (keys.dKey.isPressed || keys.rightArrowKey.isPressed ? 1f : 0f)
-                      - (keys.aKey.isPressed || keys.leftArrowKey.isPressed ? 1f : 0f);
-                input.y = (keys.wKey.isPressed || keys.upArrowKey.isPressed ? 1f : 0f)
-                      - (keys.sKey.isPressed || keys.downArrowKey.isPressed ? 1f : 0f);
-            }
-
-            StepMotion(input, keys != null && keys.leftShiftKey.isPressed,
+            StepMotion(ReadMovement(keys), keys != null && keys.leftShiftKey.isPressed,
                 keys != null && keys.spaceKey.wasPressedThisFrame,
                 keys != null && keys.spaceKey.isPressed, Time.deltaTime);
+        }
+
+        private static Vector2 ReadMovement(Keyboard keys)
+        {
+            if (keys == null) return Vector2.zero;
+
+            float right = keys.dKey.isPressed || keys.rightArrowKey.isPressed ? 1f : 0f;
+            float left = keys.aKey.isPressed || keys.leftArrowKey.isPressed ? 1f : 0f;
+            float forward = keys.wKey.isPressed || keys.upArrowKey.isPressed ? 1f : 0f;
+            float backward = keys.sKey.isPressed || keys.downArrowKey.isPressed ? 1f : 0f;
+            return new Vector2(right - left, forward - backward);
         }
 
         internal void StepMotion(Vector2 input, bool wantsToRun, bool pressedJump, bool heldJump, float dt)
@@ -102,7 +108,7 @@ namespace Magasa.Forest
             float acceleration = input.sqrMagnitude > .01f ? (body.isGrounded ? 28f : 17f) : 33f;
             movement = Vector3.MoveTowards(movement, desired, acceleration * dt);
             UpdateJump(pressedJump, heldJump, dt);
-            var collision = body.Move((movement + Vector3.up * verticalSpeed) * dt);
+            CollisionFlags collision = body.Move((movement + Vector3.up * verticalSpeed) * dt);
             if ((collision & CollisionFlags.Above) != 0 && verticalSpeed > 0f) verticalSpeed = 0f;
         }
 

@@ -46,6 +46,11 @@ namespace Magasa.Forest
     {
         private enum State { Playing, Caught, Won }
         private const int GoblinCount = 12;
+        private const float TempleRadius = 4f;
+        private const float TempleHeightTolerance = 5f;
+        private const float ActiveGoblinRadius = 55f;
+        private const float SwordCooldown = .65f;
+        private const float SwordContactDelay = .235f;
         private State state;
         private ForestWalker walker;
         private readonly ForestSentinel[] goblins = new ForestSentinel[GoblinCount];
@@ -93,7 +98,7 @@ namespace Magasa.Forest
             {
                 bool scout = i % 2 == 0;
                 patrolHomes[i] = PatrolHome(i);
-                var actor = new GameObject($"{(scout ? "Goblin explorador" : "Goblin guardián")} {i+1}");
+                var actor = new GameObject($"{(scout ? "Goblin explorador" : "Goblin guardián")} {i + 1}");
                 actor.transform.SetParent(transform, false);
                 Renderer tunic = ForestBlockout.Goblin(actor.transform, enemyMaterial, scout);
                 goblins[i] = actor.AddComponent<ForestSentinel>();
@@ -131,7 +136,10 @@ namespace Magasa.Forest
         {
             if (!walker || !goblins[GoblinCount - 1]) return;
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
-            { ResetRun(); return; }
+            {
+                ResetRun();
+                return;
+            }
 
             if (state == State.Caught)
             {
@@ -139,16 +147,24 @@ namespace Magasa.Forest
                 return;
             }
             if (state == State.Won) return;
-            if (walker.transform.position.y < minimumY) { Lose(); return; }
+            if (walker.transform.position.y < minimumY)
+            {
+                Lose();
+                return;
+            }
 
             Vector3 fromExit = walker.transform.position - exitGround;
             // El templo gana por proximidad; así no depende del collider del marcador.
-            if (Horizontal(fromExit).sqrMagnitude <= 16f && Mathf.Abs(fromExit.y) <= 5f)
+            if (Horizontal(fromExit).sqrMagnitude <= TempleRadius * TempleRadius && Mathf.Abs(fromExit.y) <= TempleHeightTolerance)
             {
                 Win();
                 return;
             }
-            if (Cursor.lockState != CursorLockMode.Locked) { pendingStrikeAt = 0f; return; }
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                pendingStrikeAt = 0f;
+                return;
+            }
             if (pendingStrikeAt > 0f && Time.time >= pendingStrikeAt)
             {
                 pendingStrikeAt = 0f;
@@ -157,14 +173,14 @@ namespace Magasa.Forest
             if (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame &&
                 Time.time >= nextStrike)
             {
-                nextStrike = Time.time + 0.65f;
+                nextStrike = Time.time + SwordCooldown;
                 // El impacto coincide con el arco de la espada, no con la pulsación.
-                pendingStrikeAt = Time.time + .235f;
+                pendingStrikeAt = Time.time + SwordContactDelay;
                 if (playerPose) playerPose.Swing();
             }
             foreach (ForestSentinel goblin in goblins)
             {
-                if ((goblin.transform.position - walker.transform.position).sqrMagnitude > 55f * 55f) continue;
+                if ((goblin.transform.position - walker.transform.position).sqrMagnitude > ActiveGoblinRadius * ActiveGoblinRadius) continue;
                 if (goblin.Tick(walker, Time.deltaTime)) { Lose(); break; }
             }
         }

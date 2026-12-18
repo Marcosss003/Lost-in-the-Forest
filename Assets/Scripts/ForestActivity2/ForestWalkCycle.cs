@@ -12,9 +12,6 @@ namespace Magasa.Forest
         private float stride, attackLeft, attackDuration, flinch, airBlend, airVertical, runBlend;
         private bool airborne;
         private Transform cape;
-        private ForestGoblinMotion importedGoblin;
-        internal bool HasImportedGoblin => importedGoblin;
-        internal void UseImportedMotion(ForestGoblinMotion model) => importedGoblin = model;
         private float previousHeading, turnOffset, turnBlend, turnPhase;
         private bool hasHeading;
         private float fallTime = -1f;
@@ -35,7 +32,12 @@ namespace Magasa.Forest
             attackLeft = attackDuration;
         }
 
-        internal void Recoil() { flinch = .27f; attackLeft = 0f; }
+        internal void Recoil()
+        {
+            flinch = .27f;
+            attackLeft = 0f;
+        }
+
         internal void Fall(bool heavy)
         {
             fallTime = 0f;
@@ -57,7 +59,6 @@ namespace Magasa.Forest
             if (fallTime < 0f || fallTime >= fallDuration) return;
             fallTime = Mathf.Min(fallDuration, fallTime + Mathf.Max(0f, dt));
             float t = fallTime / fallDuration;
-            if (importedGoblin && importedGoblin.PlayFall(t)) return;
 
             // El golpe echa el cuerpo hacia atrás; después ceden las rodillas.
             float hit = Mathf.SmoothStep(0f, 1f, t / .14f);
@@ -266,14 +267,11 @@ namespace Magasa.Forest
             transform.localRotation = Quaternion.Euler(0f, turnOffset, 0f) * transform.localRotation;
             transform.localPosition = rest + new Vector3(.012f * step, bob + .021f * Mathf.Abs(pivotStep), lunge);
 
-            if (!knight && !importedGoblin)
+            if (!knight)
             {
                 PlantFoot(leftHip, leftFoot, Mathf.Max(0f, -step));
                 PlantFoot(rightHip, rightFoot, Mathf.Max(0f, step));
             }
-
-            if (importedGoblin)
-                importedGoblin.Step(measured, Attacking, AttackProgress, flinch / .27f, dt);
 
             if (cape)
             {

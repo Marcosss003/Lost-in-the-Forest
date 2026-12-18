@@ -6,8 +6,14 @@ namespace Magasa.Forest
     public sealed class ForestSentinel : MonoBehaviour
     {
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private const float ChaseRadius = 24f;
+        private const float AlertMemorySeconds = 3.5f;
+        private static readonly Color ScoutTunic = new Color(.26f, .19f, .35f);
+        private static readonly Color GuardianTunic = new Color(.25f, .15f, .10f);
+        private static readonly Color AlertColor = new Color(.92f, .23f, .12f);
+        private static readonly Color HitColor = new Color(.78f, .69f, .18f);
+
         private Color patrolColor;
-        private static readonly Color AlertColor = new Color(0.92f, 0.23f, 0.12f);
         private Renderer surface;
         private MaterialPropertyBlock color;
         private Vector3 home;
@@ -26,9 +32,7 @@ namespace Magasa.Forest
             surface = mesh;
             pose = GetComponentInChildren<ForestWalkCycle>();
             scout = isScout;
-            patrolColor = pose && pose.HasImportedGoblin
-                ? (scout ? new Color(.93f, 1f, 1f) : new Color(1f, .82f, .66f))
-                : (scout ? new Color(.26f, .19f, .35f) : new Color(.25f, .15f, .10f));
+            patrolColor = scout ? ScoutTunic : GuardianTunic;
             color = new MaterialPropertyBlock();
         }
 
@@ -82,11 +86,11 @@ namespace Magasa.Forest
             // Un esprint delata al jugador aunque esté fuera del campo de visión.
             bool hears = player.Running && distance < (scout ? 16f : 10f) && Mathf.Abs(offset.y) < 3f;
             // Cada goblin vuelve a su zona si la persecución se alarga demasiado.
-            bool withinPatrol = ForestSession.Horizontal(transform.position - home).sqrMagnitude < 24f * 24f;
+            bool withinPatrol = ForestSession.Horizontal(transform.position - home).sqrMagnitude < ChaseRadius * ChaseRadius;
             if ((sees || hears) && withinPatrol)
             {
                 lastSignal = target;
-                alertUntil = Time.time + 3.5f;
+                alertUntil = Time.time + AlertMemorySeconds;
                 SetAlert(true);
             }
             else if (alert && (!withinPatrol || Time.time >= alertUntil)) SetAlert(false);
@@ -198,9 +202,7 @@ namespace Magasa.Forest
         private void SetAlert(bool active)
         {
             alert = active;
-            Color hitTint = pose && pose.HasImportedGoblin ? new Color(1f, 1f, .58f) : new Color(.78f, .69f, .18f);
-            Color alertTint = pose && pose.HasImportedGoblin ? new Color(1f, .62f, .51f) : AlertColor;
-            Color tint = staggered ? hitTint : active ? alertTint : patrolColor;
+            Color tint = staggered ? HitColor : active ? AlertColor : patrolColor;
             color.SetColor(BaseColor, tint);
             color.SetColor("_Color", tint);
             surface.SetPropertyBlock(color);
