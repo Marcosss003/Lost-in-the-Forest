@@ -35,7 +35,7 @@ namespace Magasa.Forest
         internal void ResetAt(Vector3 ground)
         {
             home = ground;
-            health = scout ? 1 : 2;
+            health = scout ? 2 : 3;
             staggered = false;
             staggerUntil = 0f;
             attackAt = nextAttack = 0f;
@@ -68,12 +68,12 @@ namespace Magasa.Forest
                     Quaternion.LookRotation(flat), 560f * delta);
                 if (Time.time < attackAt) return false;
                 attackAt = 0f;
-                if (clear && distance < 1.85f) return true;
+                if (clear && distance < (scout ? 1.75f : 2.05f)) return true;
             }
             if (clear && distance < 1.9f && Time.time >= nextAttack)
             {
-                attackAt = Time.time + .32f;
-                nextAttack = Time.time + .79f;
+                attackAt = Time.time + (scout ? .29f : .45f);
+                nextAttack = Time.time + (scout ? .79f : 1.05f);
                 if (pose) pose.Swing();
                 return false;
             }
@@ -131,7 +131,7 @@ namespace Magasa.Forest
                 attackAt = 0f;
                 staggered = false;
                 SetAlert(false);
-                if (pose) pose.Fall();
+                if (pose) pose.Fall(!scout);
                 return;
             }
             Stagger();
@@ -160,12 +160,28 @@ namespace Magasa.Forest
             if (Physics.SphereCast(from + Vector3.up * 0.2f, 0.3f, direction, out _,
                 Mathf.Max(0.55f, distance), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 return false;
-            Vector3 next = ForestSession.FindGround(from + direction * distance) + Vector3.up;
-            if (Mathf.Abs(next.y - from.y) > 0.6f) return false;
+            Vector3 next = from + direction * distance;
+            next.y = from.y - 1f;
+            if (!TryFloor(next, out float floor)) return false;
+            if (Mathf.Abs(floor - next.y) > .40f) return false;
+            next.y = floor + 1f;
             transform.position = next;
             transform.rotation = Quaternion.RotateTowards(transform.rotation,
                 Quaternion.LookRotation(direction), 360f * delta);
             return true;
+        }
+
+        internal static bool TryFloor(Vector3 aroundFeet, out float floor)
+        {
+            if (Physics.Raycast(aroundFeet + Vector3.up * .62f, Vector3.down,
+                    out RaycastHit hit, 1.18f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                hit.normal.y >= .64f)
+            {
+                floor = hit.point.y;
+                return true;
+            }
+            floor = aroundFeet.y;
+            return false;
         }
 
         private Vector3 Waypoint(int index)

@@ -23,22 +23,8 @@ namespace Magasa.Forest
             cape.localPosition = new Vector3(0, 1.39f, -.218f);
             Plate(cape,material,"Capa",new Vector3(0,0f,0f),.055f,Red,
                 new Vector2(-.22f,0),new Vector2(.22f,0),new Vector2(.31f,-.80f),new Vector2(-.31f,-.80f));
-            var crest = Root(cape, "Roble dorado del bosque");
-            crest.localPosition = new Vector3(0f,-.39f,-.068f);
-            Plate(crest,material,"Tronco",Vector3.zero,.012f,Gold,
-                new Vector2(-.031f,-.14f),new Vector2(.031f,-.14f),new Vector2(.014f,.073f),new Vector2(-.014f,.073f));
-            Plate(crest,material,"Copa",new Vector3(0f,.066f,0f),.012f,Gold,
-                new Vector2(-.137f,-.02f),new Vector2(-.112f,.069f),new Vector2(0f,.129f),
-                new Vector2(.112f,.069f),new Vector2(.137f,-.02f),new Vector2(0f,-.086f));
-            foreach (float side in new[] { -1f, 1f })
-            {
-                Part(crest,material,"Raíz bordada",side*.027f,-.124f,0f,.026f,.085f,.014f,Gold,
-                    PrimitiveType.Cube,0f,0f,side * 32f);
-                Part(crest,material,"Nervio del roble",side*.042f,.052f,-.009f,.018f,.098f,.009f,Red,
-                    PrimitiveType.Cube,0f,0f,side * 42f);
-                Part(cape,material,"Ribete lateral",side*.252f,-.39f,-.051f,.031f,.78f,.024f,Gold,
-                    PrimitiveType.Cube,0f,0f,side * 6.4f);
-            }
+            Part(cape,material,"Bordado de la capa",0,-.35f,-.042f,.155f,.155f,.024f,Gold,PrimitiveType.Cube,0,0,45);
+            Part(cape,material,"Cuartel interior",0,-.35f,-.059f,.086f,.086f,.015f,Iron,PrimitiveType.Cube,0,0,45);
             Part(cape, material, "Franja del manto", 0, -.68f, -.041f, .54f, .023f, .016f, Gold);
             Part(cape,material,"Ribete del manto",0,-.764f,-.032f,.578f,.043f,.044f,Gold);
             Plate(cape,material,"Pliegue izquierdo",new Vector3(-.143f,-.04f,-.033f),.016f,new Color(.31f,.044f,.092f),
@@ -50,28 +36,18 @@ namespace Magasa.Forest
             Part(r,material,"Broche derecho",.162f,1.402f,.114f,.091f,.091f,.057f,Gold,PrimitiveType.Sphere);
             Part(r,material,"Placa del pecho",0,1.28f,.190f,.18f,.155f,.050f,Edge,PrimitiveType.Cube,0,0,45);
             Part(r,material,"Caida del tabardo",0,.77f,.191f,.26f,.34f,.045f,Red);
-            if (!ForestCharacterArt.AddHelmet(r, material, Steel))
-            {
-                Part(r,material,"Casco",0,1.67f,0,.41f,.43f,.40f,Steel,PrimitiveType.Sphere);
-                Part(r,material,"Barbote",0,1.575f,.073f,.31f,.18f,.31f,Steel);
-                Part(r,material,"Visera oscura",0,1.68f,.188f,.295f,.085f,.062f,Iron);
-                Part(r,material,"Nervio de la visera",0,1.675f,.224f,.041f,.097f,.027f,Edge);
-                Part(r, material, "Arista del casco", 0, 1.79f, .142f, .053f, .14f, .09f, Edge);
-                Part(r, material, "Rejilla inferior", 0, 1.569f, .231f, .19f, .064f, .015f, Iron);
-                for (int i = -2; i <= 2; i++)
-                    Part(r, material, "Barra de rejilla", i * .039f, 1.569f, .243f, .014f, .061f, .014f, Edge);
-            }
-            Part(r,material,"Montura de la cimera",0,1.862f,-.035f,.09f,.049f,.22f,Gold);
-            Plate(r,material,"Penacho carmesí",new Vector3(0f,1.894f,-.05f),.068f,Red,
-                new Vector2(-.011f,-.059f),new Vector2(.023f,-.012f),new Vector2(.016f,.105f),
-                new Vector2(-.012f,.167f),new Vector2(-.051f,.106f),new Vector2(-.069f,-.002f));
-            Part(r,material,"Pluma posterior",0,1.963f,-.087f,.08f,.187f,.282f,Red,PrimitiveType.Sphere,25f);
-            Part(r,material,"Gola de acero",0,1.45f,.142f,.40f,.085f,.20f,Edge,PrimitiveType.Sphere);
+            Part(r,material,"Casco",0,1.67f,0,.41f,.43f,.40f,Steel,PrimitiveType.Sphere);
+            Part(r,material,"Barbote",0,1.575f,.073f,.31f,.18f,.31f,Steel);
+            Part(r,material,"Visera oscura",0,1.68f,.188f,.295f,.085f,.062f,Iron);
+            Part(r,material,"Nervio de la visera",0,1.675f,.224f,.041f,.097f,.027f,Edge);
+            Part(r, material, "Arista del casco", 0, 1.79f, .142f, .053f, .14f, .09f, Edge);
+            Part(r, material, "Rejilla inferior", 0, 1.569f, .231f, .19f, .064f, .015f, Iron);
+            for (int i = -2; i <= 2; i++)
+                Part(r, material, "Barra de rejilla", i * .039f, 1.569f, .243f, .014f, .061f, .014f, Edge);
+            Part(r,material,"Cresta carmesi",0,1.89f,-.025f,.105f,.17f,.34f,Red,PrimitiveType.Sphere);
             foreach (float s in new [] {-1f,1f})
             {
                 Part(r,material,"Hombrera",s*.36f,1.32f,0,.29f,.22f,.33f,Steel,PrimitiveType.Sphere);
-                Part(r,material,"Segunda lámina de hombrera",s*.389f,1.286f,-.03f,.275f,.147f,.305f,Iron,PrimitiveType.Sphere);
-                Part(r,material,"Filete de latón",s*.416f,1.316f,-.15f,.19f,.065f,.052f,Gold,PrimitiveType.Sphere,0,0,s * -12f);
                 Part(r,material,"Reborde de hombrera",s*.372f,1.264f,-.015f,.283f,.066f,.32f,Iron,PrimitiveType.Sphere);
                 Part(r,material,"Perno dorado",s*.397f,1.277f,-.15f,.058f,.058f,.058f,Gold,PrimitiveType.Sphere);
                 Part(r,material,"Brazo bajo armadura",s*.43f,1.14f,.01f,.16f,.32f,.18f,Iron,PrimitiveType.Cube,0,0,s*7);
@@ -183,61 +159,8 @@ namespace Magasa.Forest
                 Part(tool,material,"Aro de la maza",0,.279f,0,.175f,.041f,.163f,Iron);
                 Part(r,material,"Placa del guardián",-.195f,-.059f,-.173f,.242f,.28f,.052f,trim,PrimitiveType.Cube,0,16,-12);
             }
-            var cycle = r.gameObject.AddComponent<ForestWalkCycle>();
-            cycle.Bind(false);
-            ForestGoblinMotion model = ForestCharacterArt.AddGoblin(r, scout);
-            if (!model) return surface;
-            cycle.UseImportedMotion(model);
-            DressGoblin(model.transform, r, material, scout);
-            return model.GetComponentInChildren<SkinnedMeshRenderer>();
-        }
-
-        private static void DressGoblin(Transform model, Transform costume, Material material, bool scout)
-        {
-            Transform head = null, body = null, arm = null;
-            foreach (Transform bone in model.GetComponentsInChildren<Transform>())
-            {
-                if (bone.name == "Head") head = bone;
-                else if (bone.name == "Body") body = bone;
-                else if (bone.name == "Arm.L") arm = bone;
-            }
-            if (!head || !body || !arm) return;
-
-            if (scout)
-            {
-                Color violet = new Color(.26f,.13f,.40f);
-                var scarf = Attach(costume, head, "Bufanda violeta");
-                Part(scarf,material,"Cuello",0f,.019f,0f,.39f,.104f,.325f,violet,PrimitiveType.Sphere);
-                Part(scarf,material,"Nudo",.08f,-.046f,-.172f,.105f,.11f,.07f,violet,PrimitiveType.Sphere);
-                Plate(scarf,material,"Punta de la bufanda",new Vector3(.087f,-.086f,-.193f),.034f,violet,
-                    new Vector2(-.056f,.039f),new Vector2(.045f,.031f),new Vector2(.059f,-.138f),new Vector2(-.039f,-.181f));
-                Part(scarf,material,"Borde de lino",.091f,-.213f,-.196f,.086f,.026f,.019f,Bone,PrimitiveType.Cube,0f,0f,19f);
-                var satchel = Attach(costume, body, "Zurrón de explorador");
-                Part(satchel,material,"Bolsa",0f,.087f,-.15f,.252f,.24f,.13f,new Color(.33f,.19f,.106f),PrimitiveType.Sphere);
-                Part(satchel,material,"Tapa",0f,.163f,-.19f,.24f,.09f,.08f,Gold);
-            }
-            else
-            {
-                var shoulder = Attach(costume, arm, "Hombrera de hierro");
-                Part(shoulder,material,"Placa de la hombrera",0f,.008f,0f,.31f,.185f,.31f,Iron,PrimitiveType.Sphere);
-                Part(shoulder,material,"Borde oxidado",0f,-.039f,0f,.321f,.074f,.304f,new Color(.58f,.29f,.126f),PrimitiveType.Sphere);
-                Part(shoulder,material,"Remache",0f,.039f,-.154f,.067f,.067f,.035f,Gold,PrimitiveType.Sphere);
-                var standards = Attach(costume, body, "Trofeo de guardián");
-                Plate(standards,material,"Tablón",new Vector3(0f,.19f,-.183f),.084f,new Color(.31f,.15f,.078f),
-                    new Vector2(-.148f,.14f),new Vector2(.148f,.14f),new Vector2(.113f,-.103f),
-                    new Vector2(0f,-.172f),new Vector2(-.113f,-.103f));
-                foreach(float side in new[] { -1f, 1f })
-                    Part(standards,material,"Colmillo del trofeo",side*.051f,.207f,-.239f,.043f,.155f,.039f,
-                        Bone,PrimitiveType.Sphere,0f,0f,side * 27f);
-            }
-        }
-
-        private static Transform Attach(Transform costume, Transform bone, string label)
-        {
-            var detail = Root(costume, label);
-            detail.position = bone.position;
-            detail.SetParent(bone, true);
-            return detail;
+            r.gameObject.AddComponent<ForestWalkCycle>().Bind(false);
+            return surface;
         }
 
         private static Transform Root(Transform parent,string name)

@@ -18,6 +18,13 @@ namespace Magasa.Forest
         private float previousHeading, turnOffset, turnBlend, turnPhase;
         private bool hasHeading;
         private float fallTime = -1f;
+        private float fallDuration, fallSide;
+        private bool heavyFall;
+        private Vector3 fallOrigin;
+        private Quaternion fallBody, fallLeftLeg, fallRightLeg, fallLeftArm, fallRightArm;
+        private Renderer[] fallMeshes;
+        private Renderer leftFoot, rightFoot;
+        private Vector3 leftHipAnchor, rightHipAnchor;
 
         internal float AttackProgress => attackDuration <= 0f ? 0f : Mathf.Clamp01(1f - attackLeft / attackDuration);
         internal bool Attacking => attackLeft > 0f;
@@ -29,14 +36,80 @@ namespace Magasa.Forest
         }
 
         internal void Recoil() { flinch = .27f; attackLeft = 0f; }
-        internal void Fall() => fallTime = 0f;
+        internal void Fall(bool heavy)
+        {
+            fallTime = 0f;
+            heavyFall = heavy;
+            fallDuration = heavy ? 1.17f : .91f;
+            fallSide = heavy ? -1f : 1f;
+            fallOrigin = transform.localPosition;
+            fallBody = transform.localRotation;
+            fallLeftLeg = leftHip.localRotation;
+            fallRightLeg = rightHip.localRotation;
+            fallLeftArm = leftShoulder.localRotation;
+            fallRightArm = rightShoulder.localRotation;
+            fallMeshes = GetComponentsInChildren<Renderer>();
+            attackLeft = flinch = 0f;
+        }
+
+        internal void StepFall(float dt)
+        {
+            if (fallTime < 0f || fallTime >= fallDuration) return;
+            fallTime = Mathf.Min(fallDuration, fallTime + Mathf.Max(0f, dt));
+            float t = fallTime / fallDuration;
+            if (importedGoblin && importedGoblin.PlayFall(t)) return;
+
+            // El golpe echa el cuerpo hacia atrás; después ceden las rodillas.
+            float hit = Mathf.SmoothStep(0f, 1f, t / .14f);
+            float down = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, .78f, t));
+            float settle = Mathf.InverseLerp(.74f, 1f, t);
+            float impact = Mathf.Sin(settle * Mathf.PI) * (1f - settle);
+            transform.localRotation = Quaternion.Slerp(fallBody, Quaternion.Euler(
+                -16f - 69f * down + 6f * impact, fallSide * 17f * down,
+                fallSide * (7f + 17f * down - 8f * impact)), hit);
+
+            leftHip.localRotation = Quaternion.Slerp(fallLeftLeg,
+                Quaternion.Euler(-22f + 43f * down - 12f * impact, -13f * down, -12f * down), hit);
+            rightHip.localRotation = Quaternion.Slerp(fallRightLeg,
+                Quaternion.Euler(-49f + 55f * down + 16f * impact, 10f * down, 17f * down), hit);
+            leftShoulder.localRotation = Quaternion.Slerp(fallLeftArm,
+                Quaternion.Euler(-65f + 44f * down, -12f * down, -16f - 31f * down + 11f * impact), hit);
+            rightShoulder.localRotation = Quaternion.Slerp(fallRightArm,
+                Quaternion.Euler(-42f + 55f * down, 19f * down, 22f + 27f * down - 12f * impact), hit);
+
+            float recoil = hit * .14f + down * (heavyFall ? .31f : .43f);
+            transform.localPosition = fallOrigin + new Vector3(fallSide * down * .16f,
+                -.08f * hit - .61f * down + .055f * impact, -recoil);
+
+            // El cuerpo termina apoyado, sin mover el punto de patrulla.
+            float lowest = float.PositiveInfinity;
+            foreach (Renderer part in fallMeshes)
+                if (part && part.enabled) lowest = Mathf.Min(lowest, part.bounds.min.y);
+            if (!float.IsPositiveInfinity(lowest))
+            {
+                Vector3 support = transform.position;
+                support.y = transform.parent.position.y - 1f;
+                ForestSentinel.TryFloor(support, out float floor);
+                floor += .015f;
+                float correction = floor - lowest;
+                float touch = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.56f, .80f, t));
+                transform.position += Vector3.up * (correction > 0f ? correction : correction * touch);
+            }
+        }
 
         internal void ResetPose()
         {
             attackLeft = flinch = airBlend = blend = measured = runBlend = 0f;
             turnOffset = turnBlend = turnPhase = phase = 0f;
             airborne = hasHeading = false;
-            if (fallTime >= 0f) transform.localRotation = Quaternion.identity;
+            if (fallTime >= 0f)
+            {
+                transform.localPosition = rest;
+                transform.localRotation = Quaternion.identity;
+                leftHip.localRotation = rightHip.localRotation = Quaternion.identity;
+                leftShoulder.localRotation = rightShoulder.localRotation = Quaternion.identity;
+                fallMeshes = null;
+            }
             fallTime = -1f;
             if (transform.parent) previous = transform.parent.position;
         }
@@ -70,6 +143,13 @@ namespace Magasa.Forest
                 if (leg) piece.SetParent(left ? leftHip : rightHip, true);
                 else if (arm) piece.SetParent(left ? leftShoulder : rightShoulder, true);
             }
+            leftHipAnchor = leftHip.localPosition;
+            rightHipAnchor = rightHip.localPosition;
+            if (!knight)
+            {
+                leftFoot = leftHip.Find("Pezuña")?.GetComponent<Renderer>();
+                rightFoot = rightHip.Find("Pezuña")?.GetComponent<Renderer>();
+            }
             ready = true;
         }
 
@@ -91,13 +171,7 @@ namespace Magasa.Forest
             if (dt <= 0f) return;
             if (fallTime >= 0f)
             {
-                float before = fallTime;
-                fallTime = Mathf.Min(.9f, fallTime + dt);
-                if (fallTime > before)
-                {
-                    if (!importedGoblin || !importedGoblin.PlayFall(fallTime / .9f))
-                        transform.localRotation = Quaternion.Euler(0f, 0f, 83f * Mathf.SmoothStep(0f, 1f, fallTime / .9f));
-                }
+                StepFall(dt);
                 return;
             }
             if (delta.sqrMagnitude > 7f)
@@ -138,6 +212,8 @@ namespace Magasa.Forest
             float rate = Mathf.Lerp(.95f, 2.22f, Mathf.InverseLerp(.2f, 6.1f, measured));
             if (blend > .001f) phase = Mathf.Repeat(phase + dt * Mathf.PI * 2f * rate, Mathf.PI * 2f);
             float step = Mathf.Sin(phase) * blend;
+            leftHip.localPosition = leftHipAnchor;
+            rightHip.localPosition = rightHipAnchor;
             float arm = Mathf.Sin(phase - .10f) * blend;
             float hip = stride + 9f * run;
             leftHip.localRotation = Quaternion.Euler(hip * step, 0f, 0f);
@@ -190,6 +266,12 @@ namespace Magasa.Forest
             transform.localRotation = Quaternion.Euler(0f, turnOffset, 0f) * transform.localRotation;
             transform.localPosition = rest + new Vector3(.012f * step, bob + .021f * Mathf.Abs(pivotStep), lunge);
 
+            if (!knight && !importedGoblin)
+            {
+                PlantFoot(leftHip, leftFoot, Mathf.Max(0f, -step));
+                PlantFoot(rightHip, rightFoot, Mathf.Max(0f, step));
+            }
+
             if (importedGoblin)
                 importedGoblin.Step(measured, Attacking, AttackProgress, flinch / .27f, dt);
 
@@ -201,5 +283,17 @@ namespace Magasa.Forest
                     -turnOffset * .42f, -turnOffset * .18f);
             }
         }
+        // Una pezuña se apoya mientras la otra avanza; ambas siguen el relieve.
+        private void PlantFoot(Transform hip, Renderer foot, float lifting)
+        {
+            if (!foot) return;
+            Vector3 footPoint = foot.bounds.center;
+            footPoint.y = transform.parent.position.y - 1f;
+            if (!ForestSentinel.TryFloor(footPoint, out float floor)) return;
+            float target = floor + .018f + .135f * lifting;
+            float adjust = Mathf.Clamp(target - foot.bounds.min.y, -.40f, .40f);
+            hip.position += Vector3.up * adjust;
+        }
+
     }
 }
