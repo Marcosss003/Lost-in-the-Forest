@@ -1,1 +1,0 @@
-Versión animada del juego. Camina con WASD, mantén Mayús para correr, salta con Espacio y ataca con F. El golpe se aplica durante el movimiento de la espada; cuando un goblin levanta el arma, puedes apartarte antes de que alcance al caballero.
