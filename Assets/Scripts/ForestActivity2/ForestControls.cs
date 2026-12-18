@@ -34,6 +34,7 @@ namespace Magasa.Forest
         private bool expanded = true;
         private bool autoHidePending = true;
         private GUIStyle titleStyle, actionStyle, keyStyle, captionStyle;
+        private GUIStyle victoryTitleStyle, victoryMessageStyle, victoryHintStyle;
 
         internal void Configure(ForestSession game, Transform actor, Vector3 position)
         {
@@ -68,6 +69,14 @@ namespace Magasa.Forest
             Color previousColor = GUI.color;
             GUI.matrix *= Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             GUI.color = Color.white;
+            if (session && session.HasWon)
+            {
+                DrawVictory(Screen.width / scale, Screen.height / scale);
+                GUI.matrix = previousMatrix;
+                GUI.color = previousColor;
+                return;
+            }
+
             DrawHealthBar(Screen.width / scale - 154f, 20f);
 
             // En una ventana muy estrecha, baja la guía para dejar visible la vida.
@@ -75,6 +84,26 @@ namespace Magasa.Forest
             DrawPanel(20f, panelY);
             GUI.matrix = previousMatrix;
             GUI.color = previousColor;
+        }
+
+        private void DrawVictory(float screenWidth, float screenHeight)
+        {
+            float width = Mathf.Min(510f, screenWidth - 40f);
+            const float height = 218f;
+            float x = (screenWidth - width) * .5f;
+            float y = (screenHeight - height) * .64f;
+            Fill(new Rect(x + 5f, y + 6f, width, height), Shadow);
+            Fill(new Rect(x, y, width, height), Pine);
+            Fill(new Rect(x, y, width, 3f), Amber);
+            Fill(new Rect(x + 20f, y + 83f, width - 40f, 1f), Border);
+            Fill(new Rect(x, y + height - 1f, width, 1f), Border);
+
+            GUI.Label(new Rect(x + 12f, y + 23f, width - 24f, 49f), "VICTORIA", victoryTitleStyle);
+            GUI.Label(new Rect(x + 20f, y + 95f, width - 40f, 65f),
+                "El bosque recuerda cada pisada.\nEl templo guarda las que nunca volvieron.", victoryMessageStyle);
+            DrawKey(x + width * .5f - 85f, y + 174f, 28f, "R");
+            GUI.Label(new Rect(x + width * .5f - 48f, y + 171f, 145f, 30f),
+                "Volver al inicio", victoryHintStyle);
         }
 
         private void DrawHealthBar(float x, float y)
@@ -146,6 +175,10 @@ namespace Magasa.Forest
             actionStyle = Label(15, Ink);
             keyStyle = Label(13, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
             captionStyle = Label(12, Amber, FontStyle.Bold);
+            victoryTitleStyle = Label(37, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
+            victoryMessageStyle = Label(17, Ink, FontStyle.Italic, TextAnchor.MiddleCenter);
+            victoryMessageStyle.wordWrap = true;
+            victoryHintStyle = Label(15, Ink);
         }
 
         private static void Fill(Rect area, Color tint)

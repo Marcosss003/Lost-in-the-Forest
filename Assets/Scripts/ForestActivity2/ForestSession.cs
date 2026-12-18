@@ -49,8 +49,8 @@ namespace Magasa.Forest
         internal const int MaxHealth = 3;
         private const float HitGraceSeconds = .8f;
         private const float DefeatMessageDelay = 1.4f;
-        private const float TempleRadius = 4f;
-        private const float TempleHeightTolerance = 5f;
+        private const float TempleRadius = 2.8f;
+        private const float TempleHeightTolerance = 2f;
         private const float ActiveGoblinRadius = 55f;
         private const float SwordCooldown = .65f;
         private const float SwordContactDelay = .235f;
@@ -60,7 +60,6 @@ namespace Magasa.Forest
         private readonly Vector3[] patrolHomes = new Vector3[GoblinCount];
         private float nextStrike, pendingStrikeAt;
         private ForestWalkCycle playerPose;
-        private Transform exit;
         private Transform result;
         private TextMesh resultText;
         private Vector3 exitGround;
@@ -70,20 +69,21 @@ namespace Magasa.Forest
         private float nextDamageAt;
         private float defeatMessageAt;
         internal int RemainingHealth { get; private set; } = MaxHealth;
+        internal bool HasWon => state == State.Won;
         private float minimumY;
 
         internal void Configure(Transform startMarker, Transform exitMarker, Transform enemyMarker, Camera view)
         {
-            exit = exitMarker;
-            exitGround = FindGround(exit.position);
+            Vector3 templeEntrance = ForestScenery.Prepare(exitMarker.position);
+            exitGround = FindGround(templeEntrance);
             var markerMesh = enemyMarker.GetComponentInChildren<Renderer>();
             Material enemyMaterial = markerMesh ? markerMesh.sharedMaterial : null;
             HideSpawnMarker(startMarker);
             HideSpawnMarker(enemyMarker);
-            foreach (Collider shape in exit.GetComponentsInChildren<Collider>()) shape.enabled = false;
+            HideSpawnMarker(exitMarker);
             start = FindGround(startMarker.position);
             enemyOrigin = FindGround(enemyMarker.position);
-            minimumY = Mathf.Min(start.y, exit.position.y, enemyOrigin.y) - 25f;
+            minimumY = Mathf.Min(start.y, exitGround.y, enemyOrigin.y) - 25f;
 
             var player = new GameObject("Caballero");
             player.transform.SetParent(transform, false);
@@ -169,7 +169,7 @@ namespace Magasa.Forest
             }
 
             Vector3 fromExit = walker.transform.position - exitGround;
-            // El templo gana por proximidad; así no depende del collider del marcador.
+            // La victoria se activa delante de la fachada, no en el antiguo marcador.
             if (Horizontal(fromExit).sqrMagnitude <= TempleRadius * TempleRadius && Mathf.Abs(fromExit.y) <= TempleHeightTolerance)
             {
                 Win();
@@ -239,7 +239,6 @@ namespace Magasa.Forest
         {
             state = State.Won;
             walker.SetPlaying(false);
-            ShowResult("Has llegado al templo\nPulsa R para volver al inicio");
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -259,7 +258,7 @@ namespace Magasa.Forest
             state = State.Playing;
             RemainingHealth = MaxHealth;
             nextDamageAt = defeatMessageAt = 0f;
-            walker.Place(start, Horizontal(exit.position - start));
+            walker.Place(start, Horizontal(exitGround - start));
             for (int i = 0; i < goblins.Length; i++) goblins[i].ResetAt(patrolHomes[i]);
             nextStrike = pendingStrikeAt = 0f;
             if (playerPose) playerPose.ResetPose();
