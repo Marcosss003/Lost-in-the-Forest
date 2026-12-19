@@ -140,9 +140,10 @@ namespace Magasa.Forest
         internal void Configure(Transform startMarker, Transform exitMarker, Transform enemyMarker, Camera view)
         {
             const string characters = "ForestCharacters/";
-            var knightPrefab = Resources.Load<GameObject>(characters + "Caballero");
-            var scoutPrefab = Resources.Load<GameObject>(characters + "GoblinExplorador");
-            var guardianPrefab = Resources.Load<GameObject>(characters + "GoblinGuardian");
+            var catalog = Resources.Load<ForestCharacterCatalog>(characters + "Catalogo");
+            var knightPrefab = catalog ? catalog.caballero : Resources.Load<GameObject>(characters + "Caballero");
+            var scoutPrefab = catalog ? catalog.explorador : Resources.Load<GameObject>(characters + "GoblinExplorador");
+            var guardianPrefab = catalog ? catalog.guardian : Resources.Load<GameObject>(characters + "GoblinGuardian");
             if (!knightPrefab || !scoutPrefab || !guardianPrefab)
             {
                 Debug.LogError("Lost in the Forest: faltan los prefabs de personajes.");

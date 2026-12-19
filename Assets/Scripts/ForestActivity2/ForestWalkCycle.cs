@@ -141,6 +141,9 @@ namespace Magasa.Forest
 
         internal void Bind(bool isKnight)
         {
+            // El Animator del prefab sirve también para previsualizar sus clips en el editor.
+            // La partida usa las poses adaptadas al movimiento real y al suelo.
+            if (transform.parent.TryGetComponent(out Animator preview)) preview.enabled = false;
             knight = isKnight;
             if (knight) walker = transform.parent.GetComponent<ForestWalker>();
             cape = transform.Find("Manto");
@@ -182,6 +185,8 @@ namespace Magasa.Forest
 
         private Transform Joint(string label, Vector3 anchor)
         {
+            Transform existing = transform.Find(label);
+            if (existing) return existing;
             var t = new GameObject(label).transform;
             t.SetParent(transform, false);
             t.localPosition = anchor;
@@ -218,17 +223,22 @@ namespace Magasa.Forest
             StepPose(speed, dt);
             if (!walker) return;
             RaiseShield(dt);
-            if (walker.Dodging) LeanIntoDodge();
+            if (walker.Dodging) PoseDodge(walker.DodgeProgress, walker.DodgeSide, walker.DodgeForward);
         }
 
         private void RaiseShield(float dt)
         {
             guardBlend = Mathf.MoveTowards(guardBlend, walker.Defending ? 1f : 0f, dt * 9f);
             shieldRecoil = Mathf.Max(0f, shieldRecoil - dt);
-            if (guardBlend < .001f) return;
+            PoseShield(guardBlend, shieldRecoil);
+        }
 
-            float weight = Mathf.SmoothStep(0f, 1f, guardBlend);
-            float impact = Mathf.Sin(shieldRecoil / .22f * Mathf.PI) * weight;
+        private void PoseShield(float blend, float recoil)
+        {
+            if (blend < .001f) return;
+
+            float weight = Mathf.SmoothStep(0f, 1f, blend);
+            float impact = Mathf.Sin(recoil / .22f * Mathf.PI) * weight;
             leftShoulder.localRotation = Quaternion.Slerp(leftShoulder.localRotation,
                 Quaternion.Euler(-71f + 18f * impact, -14f, 28f), weight);
             rightShoulder.localRotation = Quaternion.Slerp(rightShoulder.localRotation,
@@ -237,13 +247,11 @@ namespace Magasa.Forest
             transform.localPosition += new Vector3(0f, -.07f * weight, -.10f * impact);
         }
 
-        private void LeanIntoDodge()
+        private void PoseDodge(float t, float side, float forward)
         {
-            float t = walker.DodgeProgress;
             float weight = Mathf.SmoothStep(0f, 1f, t / .22f) *
                 Mathf.SmoothStep(1f, 0f, (t - .48f) / .52f);
-            float side = walker.DodgeSide;
-            float forward = walker.DodgeForward;
+
             transform.localPosition += new Vector3(.10f * side, -.26f, .07f * forward) * weight;
             transform.localRotation *= Quaternion.Euler(17f * forward * weight, 0f, -23f * side * weight);
             leftHip.localRotation = Quaternion.Slerp(leftHip.localRotation,

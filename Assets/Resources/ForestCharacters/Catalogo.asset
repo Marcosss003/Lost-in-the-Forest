@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68da39856eb07a8408e831a58e5ec65f, type: 3}
+  m_Name: Catalogo
+  m_EditorClassIdentifier: Assembly-CSharp::Magasa.Forest.ForestCharacterCatalog
+  caballero: {fileID: 1654334712400698144, guid: 1b622501fdb1f5545ac284851a29e7f6, type: 3}
+  explorador: {fileID: 6913485847825798667, guid: 7206d8c40db57ca4bbac1cfeb912e7f3, type: 3}
+  guardian: {fileID: 4139323145923985618, guid: 4bc846de0734c1d4485bf3d053f81f34, type: 3}
