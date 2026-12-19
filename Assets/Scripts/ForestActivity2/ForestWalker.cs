@@ -22,11 +22,11 @@ namespace Magasa.Forest
         private CharacterController body;
         private float cameraPitch, cameraYaw, verticalSpeed;
         private Vector3 movement;
-        private float jumpBuffer, ledgeGrace;
-        private float cameraDistance = 1f;
+        private float jumpBufferRemaining, ledgeGraceRemaining;
+        private float cameraOffsetFraction = 1f;
         private bool playing, shieldRaised;
         private Vector3 dodgeDirection;
-        private float dodgeLeft, dodgeReadyAt, turnLeft;
+        private float dodgeLeft, dodgeReadyAt, remainingTurnDegrees;
         private Transform cameraPivot;
         internal Transform View { get; private set; }
         internal bool Running { get; private set; }
@@ -55,12 +55,12 @@ namespace Magasa.Forest
             cameraYaw = forward.sqrMagnitude > 0.001f ? Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg : 0f;
             cameraPitch = 8f;
             verticalSpeed = -2f;
-            jumpBuffer = ledgeGrace = 0f;
-            dodgeLeft = dodgeReadyAt = turnLeft = 0f;
-            cameraDistance = 1f;
+            jumpBufferRemaining = ledgeGraceRemaining = 0f;
+            dodgeLeft = dodgeReadyAt = remainingTurnDegrees = 0f;
+            cameraOffsetFraction = 1f;
             movement = Vector3.zero;
             Running = false;
-            ApplyLook();
+            ApplyViewRotation();
             body.enabled = true;
         }
 
@@ -116,8 +116,8 @@ namespace Magasa.Forest
 
         internal bool TryQuickTurn()
         {
-            if (!playing || Dodging || turnLeft > 0f) return false;
-            turnLeft = 180f;
+            if (!playing || Dodging || remainingTurnDegrees > 0f) return false;
+            remainingTurnDegrees = 180f;
             return true;
         }
 
@@ -130,7 +130,7 @@ namespace Magasa.Forest
             dodgeDirection = (transform.right * input.x + transform.forward * input.y).normalized;
             dodgeLeft = DodgeDuration;
             dodgeReadyAt = now + DodgeRecovery;
-            jumpBuffer = 0f;
+            jumpBufferRemaining = 0f;
             return true;
         }
 
@@ -150,13 +150,7 @@ namespace Magasa.Forest
             if (dt <= 0f) return;
             if (Dodging)
             {
-                Running = false;
-                UpdateJump(false, false, dt);
-                float step = Mathf.Min(dodgeLeft, dt);
-                float speed = DodgeSpeed * Mathf.Lerp(.35f, 1f, dodgeLeft / DodgeDuration);
-                body.Move(dodgeDirection * (speed * step) + Vector3.up * (verticalSpeed * dt));
-                movement = dodgeDirection * (WalkSpeed * .5f);
-                dodgeLeft = Mathf.Max(0f, dodgeLeft - dt);
+                StepDodge(dt);
                 return;
             }
 
@@ -172,21 +166,32 @@ namespace Magasa.Forest
             if ((collision & CollisionFlags.Above) != 0 && verticalSpeed > 0f) verticalSpeed = 0f;
         }
 
+        private void StepDodge(float dt)
+        {
+            Running = false;
+            UpdateJump(false, false, dt);
+            float stepSeconds = Mathf.Min(dodgeLeft, dt);
+            float speed = DodgeSpeed * Mathf.Lerp(.35f, 1f, dodgeLeft / DodgeDuration);
+            body.Move(dodgeDirection * (speed * stepSeconds) + Vector3.up * (verticalSpeed * dt));
+            movement = dodgeDirection * (WalkSpeed * .5f);
+            dodgeLeft = Mathf.Max(0f, dodgeLeft - dt);
+        }
+
         private void UpdateJump(bool pressed, bool held, float dt)
         {
-            jumpBuffer = pressed ? JumpBufferSeconds : Mathf.Max(0f, jumpBuffer - dt);
+            jumpBufferRemaining = pressed ? JumpBufferSeconds : Mathf.Max(0f, jumpBufferRemaining - dt);
             if (body.isGrounded && verticalSpeed <= 0f)
             {
-                ledgeGrace = LedgeGraceSeconds;
+                ledgeGraceRemaining = LedgeGraceSeconds;
                 verticalSpeed = -2.5f;
             }
-            else ledgeGrace = Mathf.Max(0f, ledgeGrace - dt);
+            else ledgeGraceRemaining = Mathf.Max(0f, ledgeGraceRemaining - dt);
 
             // Un toque antes de aterrizar cuenta; soltar pronto deja un salto corto.
-            if (jumpBuffer > 0f && ledgeGrace > 0f)
+            if (jumpBufferRemaining > 0f && ledgeGraceRemaining > 0f)
             {
                 verticalSpeed = JumpSpeed;
-                jumpBuffer = ledgeGrace = 0f;
+                jumpBufferRemaining = ledgeGraceRemaining = 0f;
             }
             if (!held && verticalSpeed > 2.6f) verticalSpeed = 2.6f;
             verticalSpeed = Mathf.Max(verticalSpeed + Gravity * dt, -28f);
@@ -194,13 +199,13 @@ namespace Magasa.Forest
 
         internal void StepLook(float dt)
         {
-            float turn = Mathf.Min(turnLeft, 880f * dt);
-            turnLeft -= turn;
+            float turn = Mathf.Min(remainingTurnDegrees, 880f * dt);
+            remainingTurnDegrees -= turn;
             cameraYaw = Mathf.Repeat(cameraYaw + turn, 360f);
-            ApplyLook();
+            ApplyViewRotation();
         }
 
-        private void ApplyLook()
+        private void ApplyViewRotation()
         {
             transform.rotation = Quaternion.Euler(0f, cameraYaw, 0f);
             cameraPivot.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
@@ -215,9 +220,9 @@ namespace Magasa.Forest
                 cast.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 available = Mathf.Max(.08f, (hit.distance - .14f) / cast.magnitude);
             // Entra enseguida al tocar un árbol; vuelve atrás suavemente al dejarlo.
-            cameraDistance = available < cameraDistance ? available :
-                Mathf.MoveTowards(cameraDistance, available, 3.5f * Time.deltaTime);
-            View.localPosition = ShoulderViewOffset * cameraDistance;
+            cameraOffsetFraction = available < cameraOffsetFraction ? available :
+                Mathf.MoveTowards(cameraOffsetFraction, available, 3.5f * Time.deltaTime);
+            View.localPosition = ShoulderViewOffset * cameraOffsetFraction;
         }
 
         private static void SetCursor(bool locked)

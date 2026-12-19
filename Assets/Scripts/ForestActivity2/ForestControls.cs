@@ -9,6 +9,8 @@ namespace Magasa.Forest
         private const float PanelWidth = 390f;
         private const float PanelHeight = 468f;
         private const float RowHeight = 30f;
+        private const float LogoDuration = 3.15f;
+        private const float LogoSkipDelay = 1.5f;
 
         private static readonly (string Key, string Action)[] Bindings =
         {
@@ -37,8 +39,8 @@ namespace Magasa.Forest
         private ForestSession session;
         private Transform player;
         private Vector3 start;
-        private bool expanded = true;
-        private bool autoHidePending = true;
+        private bool controlsExpanded = true;
+        private bool hideControlsOnFirstMove = true;
         private GUIStyle titleStyle, actionStyle, keyStyle, captionStyle;
         private GUIStyle resultTitleStyle, resultMessageStyle, resultHintStyle;
         private GUIStyle pauseButtonStyle, centeredCaptionStyle;
@@ -48,7 +50,6 @@ namespace Magasa.Forest
         private GUIStyle cardNote, cardNumber, mapCaption;
         private bool titleGuide;
         private Texture2D studioLogo;
-        private const float LogoDuration = 3.15f;
         private float logoOnScreen;
         private int lastLogoFrame = -1;
         private bool logoDismissed;
@@ -65,7 +66,6 @@ namespace Magasa.Forest
             player = actor;
             start = position;
             studioLogo = Resources.Load<Texture2D>("ForestBrand/StudioLogo");
-
         }
 
         private void Update()
@@ -73,7 +73,7 @@ namespace Magasa.Forest
             var keyboard = Keyboard.current;
             if (LogoIsVisible)
             {
-                if (logoOnScreen >= 1.5f && keyboard != null && (keyboard.escapeKey.wasPressedThisFrame ||
+                if (logoOnScreen >= LogoSkipDelay && keyboard != null && (keyboard.escapeKey.wasPressedThisFrame ||
                     keyboard.enterKey.wasPressedThisFrame)) logoDismissed = true;
                 return;
             }
@@ -92,16 +92,16 @@ namespace Magasa.Forest
             prompt = Prompt.None;
             if (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
             {
-                expanded = !expanded;
-                autoHidePending = false;
+                controlsExpanded = !controlsExpanded;
+                hideControlsOnFirstMove = false;
             }
 
             // Solo se recoge la primera vez. A partir de ahí el jugador decide con Tab.
-            if (autoHidePending && player &&
+            if (hideControlsOnFirstMove && player &&
                 ForestSession.Horizontal(player.position - start).sqrMagnitude > AutoHideDistance * AutoHideDistance)
             {
-                expanded = false;
-                autoHidePending = false;
+                controlsExpanded = false;
+                hideControlsOnFirstMove = false;
             }
         }
 
@@ -175,7 +175,7 @@ namespace Magasa.Forest
             DrawHealthBar(width - 154f, 20f);
             // En una ventana estrecha, la guía baja para no tapar la vida.
             float panelY = width < PanelWidth + 175f ? 65f : 20f;
-            DrawPanel(20f, panelY);
+            DrawControlsCard(20f, panelY);
         }
 
         private void DrawResult(float screenWidth, float screenHeight, bool won)
@@ -196,14 +196,14 @@ namespace Magasa.Forest
             else DrawFallenBlade(center, y + 18f);
             GUI.Label(new Rect(x + 12f, y + 46f, width - 24f, 46f),
                 won ? "VICTORIA" : "Has muerto", resultTitleStyle);
-            Rule(center, y + 103f, 110f);
+            DrawDecoratedDivider(center, y + 103f, 110f);
             GUI.Label(new Rect(x + 20f, y + 114f, width - 40f, 60f),
                 won ? "El bosque recuerda cada pisada.\nEl templo guarda las que nunca volvieron."
                     : "El sendero no termina aquí.", resultMessageStyle);
 
             if (won)
             {
-                DrawKey(center - 77f, y + 189f, 28f, "R");
+                DrawKeyBadge(center - 77f, y + 189f, 28f, "R");
                 GUI.Label(new Rect(center - 40f, y + 186f, 145f, 30f),
                     "Volver al inicio", resultHintStyle);
             }
@@ -349,7 +349,7 @@ namespace Magasa.Forest
             {
                 var (key, action) = Bindings[index];
                 float keyWidth = width < 345f ? 101f : 111f;
-                DrawKey(x, rowY + 2f, keyWidth, key);
+                DrawKeyBadge(x, rowY + 2f, keyWidth, key);
                 GUI.Label(new Rect(x + keyWidth + 12f, rowY, width - keyWidth - 12f, 27f), action, actionStyle);
                 rowY += 28f;
             }
@@ -478,13 +478,13 @@ namespace Magasa.Forest
             GUI.DrawTexture(panel, paper, ScaleMode.StretchToFill);
         }
 
-        private static void Rule(float center, float y, float width)
+        private static void DrawDecoratedDivider(float center, float y, float width)
         {
             Fill(new Rect(center - width * .5f, y, width, 1f), Border);
-            Diamond(center, y, 4, FadedGold);
+            DrawDiamond(center, y, 4, FadedGold);
         }
 
-        private static void Diamond(float x, float y, int radius, Color tint)
+        private static void DrawDiamond(float x, float y, int radius, Color tint)
         {
             for (int row = -radius; row <= radius; row++)
             {
@@ -530,22 +530,22 @@ namespace Magasa.Forest
             for (int i = 0; i < ForestSession.MaxHealth; i++)
             {
                 float center = x + 64f + i * 22f;
-                Diamond(center, y + 21f, 8, Border);
-                Diamond(center, y + 21f, 6, i < session.RemainingHealth ? new Color(.90f, .40f, .30f) : AltRow);
+                DrawDiamond(center, y + 21f, 8, Border);
+                DrawDiamond(center, y + 21f, 6, i < session.RemainingHealth ? new Color(.90f, .40f, .30f) : AltRow);
             }
         }
 
-        private void DrawPanel(float x, float y)
+        private void DrawControlsCard(float x, float y)
         {
-            float height = expanded ? PanelHeight : 48f;
+            float height = controlsExpanded ? PanelHeight : 48f;
             DrawFrame(new Rect(x, y, PanelWidth, height));
 
-            if (!expanded)
+            if (!controlsExpanded)
             {
                 GUI.Label(new Rect(x + 15f, y + 5f, 157f, 36f), "Lost in the Forest", actionStyle);
-                DrawKey(x + 258f, y + 10f, 44f, "Tab");
+                DrawKeyBadge(x + 258f, y + 10f, 44f, "Tab");
                 GUI.Label(new Rect(x + 309f, y + 5f, 76f, 36f), "Controles", actionStyle);
-                DrawKey(x + 178f, y + 10f, 55f, "Esc");
+                DrawKeyBadge(x + 178f, y + 10f, 55f, "Esc");
                 return;
             }
 
@@ -554,28 +554,28 @@ namespace Magasa.Forest
             GUI.Label(new Rect(x + 21f, y + 82f, 305f, 28f), "Sigue el sendero hasta el templo.", actionStyle);
             DrawEvergreen(x + 350f, y + 96f, 43f, FadedGold);
             DrawEvergreen(x + 365f, y + 96f, 24f, Border);
-            Rule(x + PanelWidth * .5f, y + 119f, PanelWidth - 42f);
-            DrawBindings(x + 16f, y + 133f);
+            DrawDecoratedDivider(x + PanelWidth * .5f, y + 119f, PanelWidth - 42f);
+            DrawControlRows(x + 16f, y + 133f);
             Fill(new Rect(x + 21f, y + 412f, PanelWidth - 42f, 1f), Border);
-            DrawKey(x + 21f, y + 425f, 45f, "Tab");
+            DrawKeyBadge(x + 21f, y + 425f, 45f, "Tab");
             GUI.Label(new Rect(x + 75f, y + 421f, 130f, 33f), "Ocultar guía", actionStyle);
-            DrawKey(x + 212f, y + 425f, 45f, "Esc");
+            DrawKeyBadge(x + 212f, y + 425f, 45f, "Esc");
             GUI.Label(new Rect(x + 266f, y + 421f, 108f, 33f), "Pausar", actionStyle);
         }
 
-        private void DrawBindings(float x, float y, float width = 358f)
+        private void DrawControlRows(float x, float y, float width = 358f)
         {
             for (int i = 0; i < Bindings.Length; i++)
             {
                 float rowY = y + i * RowHeight;
                 var (key, action) = Bindings[i];
                 if (i % 2 == 0) Fill(new Rect(x, rowY, width, RowHeight), AltRow);
-                DrawKey(x + 5f, rowY + 3f, 112f, key);
+                DrawKeyBadge(x + 5f, rowY + 3f, 112f, key);
                 GUI.Label(new Rect(x + 130f, rowY, width - 136f, RowHeight), action, actionStyle);
             }
         }
 
-        private void DrawKey(float x, float y, float width, string text)
+        private void DrawKeyBadge(float x, float y, float width, string text)
         {
             var rect = new Rect(x, y, width, 24f);
             Fill(rect, KeyBackground);

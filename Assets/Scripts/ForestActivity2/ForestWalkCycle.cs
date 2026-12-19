@@ -6,9 +6,9 @@ namespace Magasa.Forest
     internal sealed class ForestWalkCycle : MonoBehaviour
     {
         private Transform leftHip, rightHip, leftShoulder, rightShoulder;
-        private Vector3 previous, rest;
+        private Vector3 previousWorldPosition, restLocalPosition;
         private bool knight, ready;
-        private float phase, blend, measured;
+        private float phase, blend, measuredSpeed;
         private float stride, attackLeft, attackDuration, flinch, airBlend, airVertical, runBlend;
         private bool airborne;
         private Transform cape;
@@ -16,9 +16,9 @@ namespace Magasa.Forest
         private bool hasHeading;
         private float fallTime = -1f;
         private float fallDuration, fallSide;
-        private bool heavyFall;
+        private bool useHeavyFall;
         private Vector3 fallOrigin;
-        private Quaternion fallBody, fallLeftLeg, fallRightLeg, fallLeftArm, fallRightArm;
+        private Quaternion fallStartBodyRotation, fallLeftLeg, fallRightLeg, fallLeftArm, fallRightArm;
         private Renderer[] fallMeshes;
         private Renderer leftFoot, rightFoot;
         private ForestWalker walker;
@@ -46,11 +46,11 @@ namespace Magasa.Forest
         internal void Fall(bool heavy)
         {
             fallTime = 0f;
-            heavyFall = heavy;
+            useHeavyFall = heavy;
             fallDuration = knight ? 1.28f : (heavy ? 1.17f : .91f);
             fallSide = knight || !heavy ? 1f : -1f;
             fallOrigin = transform.localPosition;
-            fallBody = transform.localRotation;
+            fallStartBodyRotation = transform.localRotation;
             fallLeftLeg = leftHip.localRotation;
             fallRightLeg = rightHip.localRotation;
             fallLeftArm = leftShoulder.localRotation;
@@ -70,7 +70,7 @@ namespace Magasa.Forest
             float down = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, .78f, t));
             float settle = Mathf.InverseLerp(.74f, 1f, t);
             float impact = Mathf.Sin(settle * Mathf.PI) * (1f - settle);
-            transform.localRotation = Quaternion.Slerp(fallBody, Quaternion.Euler(
+            transform.localRotation = Quaternion.Slerp(fallStartBodyRotation, Quaternion.Euler(
                 -16f - 69f * down + 6f * impact, fallSide * 17f * down,
                 fallSide * (7f + 17f * down - 8f * impact)), hit);
 
@@ -90,7 +90,7 @@ namespace Magasa.Forest
                 if (cape) cape.localRotation = Quaternion.Euler(18f * down, 5f * down, 9f * down);
             }
 
-            float recoil = hit * .14f + down * (heavyFall ? .31f : .43f);
+            float recoil = hit * .14f + down * (useHeavyFall ? .31f : .43f);
             transform.localPosition = fallOrigin + new Vector3(fallSide * down * .16f,
                 -.08f * hit - .61f * down + .055f * impact, -recoil);
 
@@ -122,13 +122,13 @@ namespace Magasa.Forest
 
         internal void ResetPose()
         {
-            attackLeft = flinch = airBlend = blend = measured = runBlend = 0f;
+            attackLeft = flinch = airBlend = blend = measuredSpeed = runBlend = 0f;
             turnOffset = turnBlend = turnPhase = phase = 0f;
             guardBlend = shieldRecoil = 0f;
             airborne = hasHeading = false;
             if (fallTime >= 0f)
             {
-                transform.localPosition = rest;
+                transform.localPosition = restLocalPosition;
                 transform.localRotation = Quaternion.identity;
                 leftHip.localRotation = rightHip.localRotation = Quaternion.identity;
                 leftShoulder.localRotation = rightShoulder.localRotation = Quaternion.identity;
@@ -136,7 +136,7 @@ namespace Magasa.Forest
                 fallMeshes = null;
             }
             fallTime = -1f;
-            if (transform.parent) previous = transform.parent.position;
+            if (transform.parent) previousWorldPosition = transform.parent.position;
         }
 
         internal void Bind(bool isKnight)
@@ -147,8 +147,8 @@ namespace Magasa.Forest
             knight = isKnight;
             if (knight) walker = transform.parent.GetComponent<ForestWalker>();
             cape = transform.Find("Manto");
-            rest = transform.localPosition;
-            previous = transform.parent.position;
+            restLocalPosition = transform.localPosition;
+            previousWorldPosition = transform.parent.position;
             stride = knight ? 29f : 34f;
             float hipY = knight ? .77f : -.44f;
             float shoulderY = knight ? 1.28f : -.015f;
@@ -197,8 +197,8 @@ namespace Magasa.Forest
         {
             if (!ready || !transform.parent) return;
             Vector3 position = transform.parent.position;
-            Vector3 delta = position - previous;
-            previous = position;
+            Vector3 delta = position - previousWorldPosition;
+            previousWorldPosition = position;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             if (fallTime >= 0f)
@@ -278,10 +278,10 @@ namespace Magasa.Forest
 
         internal void StepPose(float speed, float dt)
         {
-            measured = Mathf.MoveTowards(measured, speed, dt * 13f);
-            blend = Mathf.MoveTowards(blend, Mathf.Clamp01((measured - .12f) / 1.1f), dt * 7f);
-            float run = Mathf.InverseLerp(2.2f, 6.1f, measured);
-            float rate = Mathf.Lerp(.95f, 2.22f, Mathf.InverseLerp(.2f, 6.1f, measured));
+            measuredSpeed = Mathf.MoveTowards(measuredSpeed, speed, dt * 13f);
+            blend = Mathf.MoveTowards(blend, Mathf.Clamp01((measuredSpeed - .12f) / 1.1f), dt * 7f);
+            float run = Mathf.InverseLerp(2.2f, 6.1f, measuredSpeed);
+            float rate = Mathf.Lerp(.95f, 2.22f, Mathf.InverseLerp(.2f, 6.1f, measuredSpeed));
             if (blend > .001f) phase = Mathf.Repeat(phase + dt * Mathf.PI * 2f * rate, Mathf.PI * 2f);
             float step = Mathf.Sin(phase) * blend;
             leftHip.localPosition = leftHipAnchor;
@@ -336,7 +336,7 @@ namespace Magasa.Forest
                 lunge -= .11f * (flinch / .27f);
             }
             transform.localRotation = Quaternion.Euler(0f, turnOffset, 0f) * transform.localRotation;
-            transform.localPosition = rest + new Vector3(.012f * step, bob + .021f * Mathf.Abs(pivotStep), lunge);
+            transform.localPosition = restLocalPosition + new Vector3(.012f * step, bob + .021f * Mathf.Abs(pivotStep), lunge);
 
             if (!knight)
             {
@@ -352,7 +352,7 @@ namespace Magasa.Forest
                     -turnOffset * .42f, -turnOffset * .18f);
             }
         }
-        // Una pezuña se apoya mientras la otra avanza; ambas siguen el relieve.
+        // El pie que apoya sigue la altura del terreno mientras el otro avanza.
         private void PlantFoot(Transform hip, Renderer foot, float lifting)
         {
             if (!foot) return;

@@ -55,25 +55,33 @@ namespace Magasa.Forest
         private const float ActiveGoblinRadius = 55f;
         private const float SwordCooldown = .65f;
         private const float SwordContactDelay = .235f;
+        private const float OutOfBoundsDepth = 25f;
+        private const float OutOfBoundsResetDelay = 1.15f;
+        private const float PatrolSeparation = 16f;
+        private const string VolumePreference = "Forest.MasterVolume";
+        private const string AmbiencePath = "ForestAudio/soundreality-nature-forest-sound-537925";
         private State state;
         private ForestWalker walker;
         private readonly ForestSentinel[] goblins = new ForestSentinel[GoblinCount];
         private readonly Vector3[] patrolHomes = new Vector3[GoblinCount];
-        private float nextStrike, pendingStrikeAt;
+        private float nextSwingAllowedAt, swordContactAt;
         private ForestWalkCycle playerPose;
         private Transform result;
         private TextMesh resultText;
-        private Vector3 exitGround;
+        private Vector3 templeGoal;
         private Vector3 start;
         private Vector3 enemyOrigin;
         private float resetAt;
         private float nextDamageAt;
         private float defeatMessageAt;
+        private float timeBeforePause = 1f;
+        private float fallResetThreshold;
         internal int RemainingHealth { get; private set; } = MaxHealth;
         internal bool HasWon => state == State.Won;
         internal bool ShowDefeat => state == State.Fallen && Time.time >= defeatMessageAt;
         internal bool IsPaused { get; private set; }
         internal bool IsAtTitle { get; private set; }
+        internal float Volume { get; private set; }
 
         internal void BeginJourney()
         {
@@ -81,10 +89,6 @@ namespace Magasa.Forest
             IsAtTitle = false;
             TogglePause();
         }
-        private const string VolumePreference = "Forest.MasterVolume";
-        private const string AmbiencePath = "ForestAudio/soundreality-nature-forest-sound-537925";
-        private float timeBeforePause = 1f;
-        internal float Volume { get; private set; }
 
         internal void SetVolume(float value)
         {
@@ -110,7 +114,6 @@ namespace Magasa.Forest
         }
 
         private void OnApplicationQuit() => PlayerPrefs.Save();
-        private float minimumY;
 
         internal void TogglePause()
         {
@@ -151,13 +154,13 @@ namespace Magasa.Forest
             }
 
             Vector3 templeEntrance = ForestScenery.Prepare(exitMarker.position);
-            exitGround = FindGround(templeEntrance);
+            templeGoal = FindGround(templeEntrance);
             HideSpawnMarker(startMarker);
             HideSpawnMarker(enemyMarker);
             HideSpawnMarker(exitMarker);
             start = FindGround(startMarker.position);
             enemyOrigin = FindGround(enemyMarker.position);
-            minimumY = Mathf.Min(start.y, exitGround.y, enemyOrigin.y) - 25f;
+            fallResetThreshold = Mathf.Min(start.y, templeGoal.y, enemyOrigin.y) - OutOfBoundsDepth;
 
             var player = Instantiate(knightPrefab, transform);
             player.name = knightPrefab.name;
@@ -169,7 +172,7 @@ namespace Magasa.Forest
             for (int i = 0; i < goblins.Length; i++)
             {
                 bool scout = i % 2 == 0;
-                patrolHomes[i] = PatrolHome(i);
+                patrolHomes[i] = FindPatrolHome(i);
                 var actor = Instantiate(scout ? scoutPrefab : guardianPrefab, transform);
                 actor.name = (scout ? "Goblin explorador" : "Goblin guardián") + $" {i + 1}";
                 goblins[i] = actor.GetComponent<ForestSentinel>();
@@ -230,16 +233,16 @@ namespace Magasa.Forest
                 return;
             }
             if (state == State.Won) return;
-            if (walker.transform.position.y < minimumY)
+            if (walker.transform.position.y < fallResetThreshold)
             {
                 state = State.Recovering;
                 walker.SetPlaying(false);
                 ShowResult("Fuera del sendero");
-                resetAt = Time.time + 1.15f;
+                resetAt = Time.time + OutOfBoundsResetDelay;
                 return;
             }
 
-            Vector3 fromExit = walker.transform.position - exitGround;
+            Vector3 fromExit = walker.transform.position - templeGoal;
             // La victoria se activa delante de la fachada, no en el antiguo marcador.
             if (Horizontal(fromExit).sqrMagnitude <= TempleRadius * TempleRadius && Mathf.Abs(fromExit.y) <= TempleHeightTolerance)
             {
@@ -248,7 +251,7 @@ namespace Magasa.Forest
             }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
-                pendingStrikeAt = 0f;
+                swordContactAt = 0f;
                 walker.SetGuard(false);
                 return;
             }
@@ -257,7 +260,7 @@ namespace Magasa.Forest
             walker.SetGuard(mouse != null && mouse.rightButton.isPressed);
             if (dodging || walker.Defending)
             {
-                pendingStrikeAt = 0f;
+                swordContactAt = 0f;
                 if (playerPose) playerPose.CancelSwing();
             }
             UpdateSword(keys, Time.time);
@@ -266,17 +269,17 @@ namespace Magasa.Forest
 
         private void UpdateSword(Keyboard keys, float now)
         {
-            if (pendingStrikeAt > 0f && now >= pendingStrikeAt)
+            if (swordContactAt > 0f && now >= swordContactAt)
             {
-                pendingStrikeAt = 0f;
+                swordContactAt = 0f;
                 ResolveStrike();
             }
             if (!walker.Dodging && !walker.Defending && keys != null && keys.fKey.wasPressedThisFrame &&
-                now >= nextStrike)
+                now >= nextSwingAllowedAt)
             {
-                nextStrike = now + SwordCooldown;
+                nextSwingAllowedAt = now + SwordCooldown;
                 // El impacto coincide con el arco de la espada, no con la pulsación.
-                pendingStrikeAt = now + SwordContactDelay;
+                swordContactAt = now + SwordContactDelay;
                 if (playerPose) playerPose.Swing();
             }
         }
@@ -316,7 +319,7 @@ namespace Magasa.Forest
             RemainingHealth--;
             // Varios goblins pueden atacar a la vez, pero no quitan toda la vida en un instante.
             nextDamageAt = now + HitGraceSeconds;
-            pendingStrikeAt = 0f;
+            swordContactAt = 0f;
             if (RemainingHealth > 0)
             {
                 if (playerPose) playerPose.Recoil();
@@ -353,21 +356,21 @@ namespace Magasa.Forest
             state = State.Playing;
             RemainingHealth = MaxHealth;
             nextDamageAt = defeatMessageAt = 0f;
-            walker.Place(start, Horizontal(exitGround - start));
+            walker.Place(start, Horizontal(templeGoal - start));
             for (int i = 0; i < goblins.Length; i++) goblins[i].ResetAt(patrolHomes[i]);
-            nextStrike = pendingStrikeAt = 0f;
+            nextSwingAllowedAt = swordContactAt = 0f;
             if (playerPose) playerPose.ResetPose();
             result.gameObject.SetActive(false);
             walker.SetPlaying(true);
         }
 
-        private Vector3 PatrolHome(int index)
+        private Vector3 FindPatrolHome(int index)
         {
             // Reparte los encuentros para no bloquear el acceso al templo.
             float progress = (index + 1f) / (goblins.Length + 1f);
-            Vector3 center = Vector3.Lerp(start, exitGround, progress);
+            Vector3 center = Vector3.Lerp(start, templeGoal, progress);
             var terrain = Terrain.activeTerrain;
-            Vector3 heading = Horizontal(exitGround - start).normalized;
+            Vector3 heading = Horizontal(templeGoal - start).normalized;
             Vector3 side = Vector3.Cross(Vector3.up, heading);
             float preferred = index % 2 == 0 ? 1f : -1f;
             Vector3 road = center;
@@ -406,7 +409,7 @@ namespace Magasa.Forest
                 bool nearAnotherPatrol = false;
                 for (int i = 0; i < index; i++)
                 {
-                    if (Horizontal(p - patrolHomes[i]).sqrMagnitude >= 16f * 16f) continue;
+                    if (Horizontal(p - patrolHomes[i]).sqrMagnitude >= PatrolSeparation * PatrolSeparation) continue;
                     nearAnotherPatrol = true;
                     break;
                 }

@@ -27,8 +27,8 @@ internal static class ForestCharacterAssets
     [MenuItem("Herramientas/Lost in the Forest/Regenerar clips de personajes")]
     public static void Generate()
     {
-        MakeFolder(Prefabs);
-        MakeFolder(Animations);
+        EnsureAssetFolder(Prefabs);
+        EnsureAssetFolder(Animations);
         var characters = new GameObject[Names.Length];
 
         for (int i = 0; i < Names.Length; i++)
@@ -36,7 +36,7 @@ internal static class ForestCharacterAssets
             string name = Names[i];
             string path = $"{Prefabs}/{name}.prefab";
             string clipsFolder = $"{Animations}/{name}";
-            MakeFolder(clipsFolder);
+            EnsureAssetFolder(clipsFolder);
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(path))
             {
                 string error = AssetDatabase.MoveAsset($"{ResourcesFolder}/{name}.prefab", path);
@@ -46,15 +46,16 @@ internal static class ForestCharacterAssets
             GameObject rigAsset = PrefabUtility.LoadPrefabContents(path);
             try
             {
-                var behavior = FindPose(rigAsset);
+                var behavior = FindPoseDriver(rigAsset);
                 Invoke(behavior, "Bind", knight);
                 foreach (string joint in Joints.Take(4))
                 {
-                    if (!behavior.transform.Find(joint) || behavior.transform.Find(joint).childCount == 0)
+                    Transform bone = behavior.transform.Find(joint);
+                    if (!bone || bone.childCount == 0)
                         throw new InvalidOperationException($"{name}: no se pudo preparar {joint}.");
                 }
-                var clips = CreateClips(path, rigAsset, clipsFolder, knight, i == 2);
-                var controller = MakeController(clipsFolder, name, clips);
+                var clips = CreateClips(rigAsset, clipsFolder, knight, i == 2);
+                var controller = CreateAnimatorController(clipsFolder, name, clips);
                 var animator = rigAsset.GetComponent<Animator>();
                 if (!animator) animator = rigAsset.AddComponent<Animator>();
                 animator.enabled = true;
@@ -79,10 +80,10 @@ internal static class ForestCharacterAssets
         catalog.guardian = characters[2];
         EditorUtility.SetDirty(catalog);
         AssetDatabase.SaveAssets();
-        Debug.Log("FOREST CHARACTER ASSETS: 3 prefabs, 24 clips and 3 controllers.");
+        Debug.Log("Lost in the Forest: actualizados 3 prefabs, 24 clips y 3 controladores.");
     }
 
-    private static List<AnimationClip> CreateClips(string path, GameObject prefab, string folder, bool knight, bool heavy)
+    private static List<AnimationClip> CreateClips(GameObject prefab, string folder, bool knight, bool heavy)
     {
         var specs = new List<(Pose pose, string name, float seconds, bool loop)>
         {
@@ -117,7 +118,7 @@ internal static class ForestCharacterAssets
     private static AnimationClip Bake(GameObject clone, string folder,
         (Pose pose, string name, float seconds, bool loop) spec, bool knight, bool heavy)
     {
-        var actor = FindPose(clone);
+        var actor = FindPoseDriver(clone);
         Invoke(actor, "Bind", knight);
         Transform rig = actor.transform;
         var tracked = new List<Transform> { rig };
@@ -209,7 +210,7 @@ internal static class ForestCharacterAssets
         return clip;
     }
 
-    private static AnimatorController MakeController(string folder, string name, List<AnimationClip> clips)
+    private static AnimatorController CreateAnimatorController(string folder, string name, List<AnimationClip> clips)
     {
         string path = $"{folder}/{name}.controller";
         var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
@@ -243,7 +244,7 @@ internal static class ForestCharacterAssets
 
     private static float Period(float speed) => 1f / Mathf.Lerp(.95f, 2.22f, Mathf.InverseLerp(.2f, 6.1f, speed));
 
-    private static MonoBehaviour FindPose(GameObject actor) =>
+    private static MonoBehaviour FindPoseDriver(GameObject actor) =>
         actor.GetComponentsInChildren<MonoBehaviour>(true).Single(b => b && b.GetType().Name == "ForestWalkCycle");
 
     private static void Invoke(MonoBehaviour actor, string name, params object[] values) =>
@@ -251,12 +252,12 @@ internal static class ForestCharacterAssets
     private static void SetField(MonoBehaviour actor, string name, object value) =>
         actor.GetType().GetField(name, Methods).SetValue(actor, value);
 
-    private static void MakeFolder(string path)
+    private static void EnsureAssetFolder(string path)
     {
         if (AssetDatabase.IsValidFolder(path)) return;
         int split = path.LastIndexOf('/');
         string parent = path.Substring(0, split);
-        MakeFolder(parent);
+        EnsureAssetFolder(parent);
         AssetDatabase.CreateFolder(parent, path.Substring(split + 1));
     }
 }
