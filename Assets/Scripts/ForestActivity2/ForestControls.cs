@@ -45,7 +45,7 @@ namespace Magasa.Forest
         private Font displayFont;
         private Texture2D paper, titleShade, trailEtching, forestSketch;
         private GUIStyle coverTitle, openingLine, smallRight, primaryButtonStyle, chapterLabel;
-        private GUIStyle cardNote, cardNumber, mapLabel, mapCaption;
+        private GUIStyle cardNote, cardNumber, mapCaption;
         private bool titleGuide;
         private Texture2D studioLogo;
         private const float LogoDuration = 3.15f;
@@ -290,8 +290,7 @@ namespace Magasa.Forest
 
             float baseline = art.yMax + 8f;
             Fill(new Rect(art.x, baseline, art.width, 1f), rule);
-            GUI.Label(new Rect(art.x, baseline + 4f, art.width - 56f, 21f), "El sendero del templo", mapCaption);
-            GUI.Label(new Rect(art.xMax - 50f, baseline + 4f, 50f, 21f), "Nivel 1", mapLabel);
+            GUI.Label(new Rect(art.x, baseline + 4f, art.width, 21f), "Nivel 1 · El sendero del templo", mapCaption);
         }
 
         private bool QuietButton(Rect area, string title, string shortcut)
@@ -623,7 +622,6 @@ namespace Magasa.Forest
             centeredCaptionStyle = Label(12, Muted, FontStyle.Bold, TextAnchor.MiddleCenter);
             cardNote = Label(16, new Color(.84f, .76f, .60f), FontStyle.Italic);
             cardNumber = Label(29, new Color(.74f, .62f, .39f), FontStyle.Normal, TextAnchor.MiddleRight);
-            mapLabel = Label(11, new Color(.66f, .74f, .70f), FontStyle.Bold, TextAnchor.MiddleRight);
             mapCaption = Label(14, new Color(.88f, .90f, .84f), FontStyle.Italic, TextAnchor.MiddleLeft);
             if (displayFont)
             {
