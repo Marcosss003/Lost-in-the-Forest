@@ -43,12 +43,17 @@ namespace Magasa.Forest
         private GUIStyle resultTitleStyle, resultMessageStyle, resultHintStyle;
         private GUIStyle pauseButtonStyle, centeredCaptionStyle;
         private Font displayFont;
-        private Texture2D paper, titleShade, trailEtching;
-        private GUIStyle coverTitle, openingLine, smallRight, primaryButtonStyle;
+        private Texture2D paper, titleShade, trailEtching, forestSketch;
+        private GUIStyle coverTitle, openingLine, smallRight, primaryButtonStyle, chapterLabel;
         private bool titleGuide;
         private Texture2D studioLogo;
-        private float logoUntil;
-        private bool LogoIsVisible => studioLogo && Time.unscaledTime < logoUntil;
+        private const float LogoDuration = 3.15f;
+        private float logoOnScreen;
+        private int lastLogoFrame = -1;
+        private bool logoDismissed;
+        private float coverShownAt = -1f;
+        private bool LogoIsVisible => studioLogo && !logoDismissed && logoOnScreen < LogoDuration;
+
         private enum Prompt { None, Restart, Quit }
         private Prompt prompt;
         private float resultShownAt = -1f;
@@ -59,7 +64,7 @@ namespace Magasa.Forest
             player = actor;
             start = position;
             studioLogo = Resources.Load<Texture2D>("ForestBrand/StudioLogo");
-            if (studioLogo) logoUntil = Time.unscaledTime + 1.65f;
+
         }
 
         private void Update()
@@ -67,8 +72,8 @@ namespace Magasa.Forest
             var keyboard = Keyboard.current;
             if (LogoIsVisible)
             {
-                if (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame ||
-                    keyboard.enterKey.wasPressedThisFrame)) logoUntil = 0f;
+                if (logoOnScreen >= 1.5f && keyboard != null && (keyboard.escapeKey.wasPressedThisFrame ||
+                    keyboard.enterKey.wasPressedThisFrame)) logoDismissed = true;
                 return;
             }
             if (session && session.IsAtTitle)
@@ -126,12 +131,24 @@ namespace Magasa.Forest
 
         private void DrawStudioLogo()
         {
+            // El reloj solo corre si ya se está pintando la intro en una ventana activa.
+            if (Event.current.type == EventType.Repaint && lastLogoFrame != Time.frameCount)
+            {
+                if (lastLogoFrame >= 0 && Application.isFocused)
+                    logoOnScreen += Mathf.Min(Time.unscaledDeltaTime, .05f);
+                lastLogoFrame = Time.frameCount;
+            }
+
             Color previous = GUI.color;
+            int previousDepth = GUI.depth;
+            GUI.depth = -100;
             Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color32(254, 254, 254, 255));
-            float size = Mathf.Clamp(Mathf.Min(Screen.width, Screen.height) * .28f, 90f, 240f);
+            float size = Mathf.Clamp(Mathf.Min(Screen.width, Screen.height) * .36f, 96f, 270f);
             var logo = new Rect((Screen.width - size) * .5f, (Screen.height - size) * .5f, size, size);
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Min(1f, (LogoDuration - logoOnScreen) * 4f));
             GUI.DrawTexture(logo, studioLogo, ScaleMode.ScaleToFit);
             GUI.color = previous;
+            GUI.depth = previousDepth;
         }
 
         private void DrawOverlay(float width, float height)
@@ -207,28 +224,64 @@ namespace Magasa.Forest
         private void DrawTitle(float width, float height)
         {
             GUI.DrawTexture(new Rect(0f, 0f, width, height), titleShade, ScaleMode.StretchToFill);
-            float margin = Mathf.Max(27f, width * .074f);
-            float top = Mathf.Max(36f, (height - 400f) * .48f);
-            float column = Mathf.Min(width - margin * 2f, 440f);
+            float margin = Mathf.Max(25f, width * .072f);
+            float column = Mathf.Min(width - margin * 2f, 515f);
+            if (coverShownAt < 0f) coverShownAt = Time.unscaledTime;
+            float arrival = Mathf.Clamp01((Time.unscaledTime - coverShownAt) / .42f);
 
             if (titleGuide)
             {
-                DrawFieldGuide(new Rect(margin, (height - 440f) * .5f, column, 440f));
+                DrawFieldGuide(new Rect(margin, (height - 440f) * .5f, Mathf.Min(column, 455f), 440f));
                 return;
             }
 
-            float titleSize = Mathf.Clamp(column * .18f, 56f, 78f);
-            coverTitle.fontSize = Mathf.RoundToInt(titleSize);
-            GUI.DrawTexture(new Rect(margin - 3f, top, 122f, 58f), trailEtching, ScaleMode.ScaleToFit);
-            GUI.Label(new Rect(margin - 3f, top + 72f, column, 84f), "Lost in", coverTitle);
-            GUI.Label(new Rect(margin - 3f, top + 72f + titleSize * .92f, column, 92f), "the Forest", coverTitle);
-            GUI.Label(new Rect(margin + 1f, top + 236f, column, 48f),
-                "Busca el templo. No te apartes del sendero.", openingLine);
+            var brass = new Color(.72f, .61f, .39f, .67f);
+            float edge = Mathf.Max(11f, margin * .36f);
+            var border = new Rect(edge, edge, width - 2f * edge, height - 2f * edge);
+            DrawMargin(border, brass);
 
-            var startButton = new Rect(margin, top + 305f, Mathf.Min(267f, column), 52f);
-            if (PauseButton(startButton, "Comenzar", true, "Intro")) session.BeginJourney();
-            var guideButton = new Rect(startButton.x, startButton.y + 61f, startButton.width, 42f);
-            if (PauseButton(guideButton, "Ver controles", false, "Tab")) titleGuide = true;
+            // El grabado queda fuera de la columna de lectura, incluso en ventana.
+            if (width >= 790f)
+            {
+                float plateWidth = Mathf.Min(width * .405f, 475f);
+                float plateHeight = Mathf.Min(height * .53f, plateWidth * .78f);
+                var plate = new Rect(width - margin - plateWidth, (height - plateHeight) * .47f,
+                    plateWidth, plateHeight);
+                GUI.DrawTexture(plate, forestSketch, ScaleMode.ScaleToFit);
+            }
+
+            float top = Mathf.Max(42f, (height - 414f) * .47f) + 10f * (1f - arrival);
+            float size = Mathf.Clamp(column * .18f, 53f, 89f);
+            coverTitle.fontSize = Mathf.RoundToInt(size);
+            GUI.Label(new Rect(margin, top, column, 22f), "EL SENDERO DEL TEMPLO", chapterLabel);
+            Fill(new Rect(margin, top + 32f, 82f, 1f), brass);
+            Diamond(margin + 85f, top + 32f, 2, FadedGold);
+
+            float titleTop = top + 43f;
+            GUI.Label(new Rect(margin - 4f, titleTop, column, size + 22f), "Lost in", coverTitle);
+            GUI.Label(new Rect(margin - 4f, titleTop + size * .85f, column, size + 22f), "the Forest", coverTitle);
+            float lineTop = titleTop + size * 1.85f + 22f;
+            GUI.Label(new Rect(margin, lineTop, column, 36f), "Entre los pinos, aún queda un sendero.", openingLine);
+
+            var play = new Rect(margin, lineTop + 51f, Mathf.Min(264f, column), 49f);
+            if (PauseButton(play, "Comenzar", true, "Intro")) session.BeginJourney();
+            var guide = new Rect(play.x, play.yMax + 8f, play.width, 40f);
+            if (PauseButton(guide, "Controles", false, "Tab")) titleGuide = true;
+        }
+
+        private static void DrawMargin(Rect area, Color tint)
+        {
+            const float corner = 24f;
+            Fill(new Rect(area.x, area.y, area.width, 1f), tint * new Color(1f, 1f, 1f, .44f));
+            Fill(new Rect(area.x, area.yMax, area.width, 1f), tint * new Color(1f, 1f, 1f, .44f));
+            foreach (float x in new[] { area.x, area.xMax })
+            {
+                float start = x == area.x ? x : x - corner;
+                Fill(new Rect(start, area.y, corner, 1f), tint);
+                Fill(new Rect(start, area.yMax, corner, 1f), tint);
+                Fill(new Rect(x, area.y, 1f, corner), tint);
+                Fill(new Rect(x, area.yMax - corner, 1f, corner), tint);
+            }
         }
 
         private void DrawFieldGuide(Rect panel)
@@ -341,6 +394,10 @@ namespace Magasa.Forest
                 ? (hover ? new Color(.93f, .80f, .57f) : new Color(.82f, .70f, .47f))
                 : (hover ? KeyBackground : AltRow);
             Fill(area, surface);
+            var rule = primary ? new Color(.97f, .86f, .61f) : (hover ? FadedGold : Border);
+            Fill(new Rect(area.x, area.y, area.width, 1f), rule);
+            Fill(new Rect(area.x, area.yMax - 1f, area.width, 1f), rule * new Color(1f, 1f, 1f, .42f));
+            if (primary || hover) Fill(new Rect(area.x, area.y + 1f, 2f, area.height - 2f), rule);
             bool pressed = GUI.Button(area, title, primary ? primaryButtonStyle : pauseButtonStyle);
             if (shortcut != null)
             {
@@ -356,8 +413,8 @@ namespace Magasa.Forest
             Fill(new Rect(panel.x + 4f, panel.y + 6f, panel.width, panel.height), Shadow);
             Fill(panel, Pine);
             GUI.DrawTexture(panel, paper, ScaleMode.StretchToFill);
-            Fill(new Rect(panel.x, panel.y, panel.width, 1f), Border);
-            Fill(new Rect(panel.x, panel.y, Mathf.Min(71f, panel.width), 2f), FadedGold);
+            DrawMargin(new Rect(panel.x + 7f, panel.y + 7f, panel.width - 14f, panel.height - 14f), Border);
+            Fill(new Rect(panel.x + 7f, panel.y + 7f, 26f, 1f), FadedGold);
         }
 
         private static void Rule(float center, float y, float width)
@@ -471,6 +528,7 @@ namespace Magasa.Forest
             paper = MakePaper();
             titleShade = MakeTitleShade();
             trailEtching = MakeTrailEtching();
+            forestSketch = MakeForestSketch();
             var installedFonts = Font.GetOSInstalledFontNames();
             foreach (string face in new[] { "Georgia", "Liberation Serif", "DejaVu Serif" })
             {
@@ -495,7 +553,8 @@ namespace Magasa.Forest
             resultMessageStyle = Label(17, Ink, FontStyle.Italic, TextAnchor.MiddleCenter);
             resultMessageStyle.wordWrap = true;
             resultHintStyle = Label(15, Ink);
-            coverTitle = Label(57, Ink, FontStyle.Normal, TextAnchor.UpperLeft);
+            coverTitle = Label(57, new Color(.96f, .91f, .78f), FontStyle.Normal, TextAnchor.UpperLeft);
+            chapterLabel = Label(12, new Color(.88f, .73f, .47f), FontStyle.Bold);
             openingLine = Label(17, Muted, FontStyle.Italic);
             openingLine.wordWrap = true;
             smallRight = Label(12, FadedGold, FontStyle.Bold, TextAnchor.MiddleRight);
@@ -585,6 +644,110 @@ namespace Magasa.Forest
             return texture;
         }
 
+        private static Texture2D MakeForestSketch()
+        {
+            // Placa inspirada en los grabados topográficos: curvas, sendero y frontón.
+            const int width = 512, height = 370;
+            var pixels = new Color32[width * height];
+            var ink = new Color32(231, 205, 150, 203);
+            var light = new Color32(227, 197, 138, 106);
+            var trace = new Color32(219, 194, 139, 55);
+
+            void Stroke(float ax, float ay, float bx, float by, Color32 color, int weight = 1)
+            {
+                int count = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(bx - ax), Mathf.Abs(by - ay))));
+                for (int step = 0; step <= count; step++)
+                {
+                    float t = (float)step / count;
+                    int x = Mathf.RoundToInt(Mathf.Lerp(ax, bx, t));
+                    int y = Mathf.RoundToInt(Mathf.Lerp(ay, by, t));
+                    for (int dy = 0; dy < weight; dy++)
+                    {
+                        if (x < 0 || x >= width || y + dy < 0 || y + dy >= height) continue;
+                        int index = (y + dy) * width + x;
+                        if (pixels[index].a < color.a) pixels[index] = color;
+                    }
+                }
+            }
+
+            void Pine(float x, float y, float h)
+            {
+                Stroke(x, y, x + .8f, y + h, light);
+                for (int i = 0; i < 5; i++)
+                {
+                    float tier = y + h * (.85f - i * .125f);
+                    float reach = h * (.08f + i * .041f);
+                    Stroke(x, tier, x - reach, tier - h * .22f, light);
+                    Stroke(x, tier - 1f, x + reach, tier - h * .23f, trace);
+                }
+            }
+
+            // Curvas de nivel abiertas para dejar respirar el centro de la placa.
+            for (int ring = 0; ring < 10; ring++)
+            {
+                float rx = 109f + ring * 9f;
+                float ry = 62f + ring * 8f;
+                Vector2 last = default;
+                for (int i = 0; i <= 146; i++)
+                {
+                    float a = Mathf.Lerp(.17f, 2.92f, i / 146f);
+                    float ridge = 1f + .065f * Mathf.Sin(a * 7f) + .035f * Mathf.Cos(a * 13f);
+                    var next = new Vector2(247f + rx * Mathf.Cos(a) * ridge,
+                        128f + ry * Mathf.Sin(a) * ridge);
+                    if (i > 0) Stroke(last.x, last.y, next.x, next.y, ring % 3 == 0 ? light : trace);
+                    last = next;
+                }
+            }
+
+            foreach (var tree in new[] {
+                new Vector3(44, 99, 69), new Vector3(81, 103, 38), new Vector3(103, 135, 47),
+                new Vector3(127, 149, 28), new Vector3(151, 169, 24), new Vector3(351, 145, 41),
+                new Vector3(381, 130, 48), new Vector3(416, 110, 63), new Vector3(450, 98, 75),
+                new Vector3(468, 94, 41), new Vector3(385, 263, 35), new Vector3(121, 251, 37)
+            }) Pine(tree.x, tree.y, tree.z);
+
+            var trail = new[] {
+                new Vector2(155, 37), new Vector2(178, 52), new Vector2(241, 73), new Vector2(297, 99),
+                new Vector2(305, 119), new Vector2(289, 133), new Vector2(246, 145), new Vector2(224, 161),
+                new Vector2(233, 178), new Vector2(258, 193), new Vector2(272, 211), new Vector2(259, 231),
+                new Vector2(244, 245), new Vector2(254, 268)
+            };
+            for (int i = 1; i < trail.Length; i++)
+            {
+                var a = trail[i - 1];
+                var b = trail[i];
+                float span = Mathf.Lerp(14f, 3f, i / (float)trail.Length);
+                Stroke(a.x - span, a.y, b.x - span, b.y, light, 2);
+                Stroke(a.x + span, a.y - 2f, b.x + span, b.y - 2f, ink, 2);
+            }
+
+            Stroke(211, 294, 254, 323, ink, 2);
+            Stroke(254, 323, 302, 294, ink, 2);
+            Stroke(211, 294, 302, 294, ink, 2);
+            Stroke(226, 299, 253, 316, light);
+            Stroke(253, 316, 284, 299, light);
+            for (int col = 220; col <= 292; col += 18)
+            {
+                Stroke(col, 270, col, 291, ink, 2);
+                Stroke(col + 3, 270, col + 3, 290, light);
+            }
+            Stroke(211, 270, 301, 270, ink, 2);
+            Stroke(204, 266, 306, 266, light, 2);
+            Stroke(199, 262, 311, 262, trace, 2);
+            Stroke(62, 33, 134, 33, trace);
+            Stroke(316, 33, 450, 33, trace);
+
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = "Grabado del templo",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
         private static Texture2D MakePaper()
         {
             const int size = 160;
@@ -627,8 +790,8 @@ namespace Magasa.Forest
             {
                 float across = x / (size - 1f);
                 float edge = Mathf.Abs(y / (size - 1f) - .5f) * 2f;
-                float shade = Mathf.Clamp01(.94f - .87f * Mathf.SmoothStep(0f, 1f, across) + .27f * edge * edge);
-                pixels[y * size + x] = new Color32(9, 17, 13, (byte)Mathf.RoundToInt(shade * 255f));
+                float shade = Mathf.Clamp01(.98f - .72f * Mathf.SmoothStep(0f, 1f, across) + .24f * edge * edge);
+                pixels[y * size + x] = new Color32(12, 21, 17, (byte)Mathf.RoundToInt(shade * 255f));
             }
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
@@ -640,6 +803,7 @@ namespace Magasa.Forest
             if (paper) Destroy(paper);
             if (titleShade) Destroy(titleShade);
             if (trailEtching) Destroy(trailEtching);
+            if (forestSketch) Destroy(forestSketch);
             if (displayFont) Destroy(displayFont);
         }
 
