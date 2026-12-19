@@ -41,9 +41,11 @@ namespace Magasa.Forest
         private bool autoHidePending = true;
         private GUIStyle titleStyle, actionStyle, keyStyle, captionStyle;
         private GUIStyle resultTitleStyle, resultMessageStyle, resultHintStyle;
-        private GUIStyle pauseTitleStyle, pauseButtonStyle, centeredCaptionStyle;
+        private GUIStyle pauseButtonStyle, centeredCaptionStyle;
         private Font displayFont;
-        private Texture2D paper;
+        private Texture2D paper, titleShade;
+        private GUIStyle coverTitle, openingLine, smallRight;
+        private bool titleGuide;
         private enum Prompt { None, Restart, Quit }
         private Prompt prompt;
         private float resultShownAt = -1f;
@@ -57,9 +59,20 @@ namespace Magasa.Forest
 
         private void Update()
         {
+            var keyboard = Keyboard.current;
+            if (session && session.IsAtTitle)
+            {
+                if (keyboard == null) return;
+                if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)
+                    session.BeginJourney();
+                else if (keyboard.tabKey.wasPressedThisFrame)
+                    titleGuide = !titleGuide;
+                else if (keyboard.escapeKey.wasPressedThisFrame)
+                    titleGuide = false;
+                return;
+            }
             if (session && session.IsPaused) return;
             prompt = Prompt.None;
-            var keyboard = Keyboard.current;
             if (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
             {
                 expanded = !expanded;
@@ -97,6 +110,11 @@ namespace Magasa.Forest
 
         private void DrawOverlay(float width, float height)
         {
+            if (session && session.IsAtTitle)
+            {
+                DrawTitle(width, height);
+                return;
+            }
             if (session && (session.HasWon || session.ShowDefeat))
             {
                 DrawResult(width, height, session.HasWon);
@@ -160,64 +178,119 @@ namespace Magasa.Forest
             Fill(new Rect(center + 7f, top + 1f, 4f, 3f), Border);
         }
 
-        private void DrawPause(float screenWidth, float screenHeight)
+        private void DrawTitle(float width, float height)
         {
-            Fill(new Rect(0f, 0f, screenWidth, screenHeight), Dimmer);
-            float width = Mathf.Min(386f, screenWidth - 36f);
-            const float height = 392f;
-            var panel = new Rect((screenWidth - width) * .5f, (screenHeight - height) * .5f, width, height);
-            DrawFrame(panel);
-            DrawEvergreen(panel.center.x, panel.y + 40f, 24f, Amber);
-            GUI.Label(new Rect(panel.x, panel.y + 46f, width, 22f), "LOST IN THE FOREST", centeredCaptionStyle);
-            GUI.Label(new Rect(panel.x, panel.y + 65f, width, 45f), "Pausa", pauseTitleStyle);
-            Rule(panel.center.x, panel.y + 118f, 116f);
-            var button = new Rect(panel.x + 32f, panel.y + 140f, width - 64f, 39f);
+            GUI.DrawTexture(new Rect(0f, 0f, width, height), titleShade, ScaleMode.StretchToFill);
+            float margin = Mathf.Max(27f, width * .074f);
+            float top = Mathf.Max(45f, height * .21f);
+            float column = Mathf.Min(width - margin * 2f, 410f);
+            float bottom = height - 31f;
+            Fill(new Rect(margin, 28f, width - margin * 2f, 1f), Border);
+            Fill(new Rect(margin, bottom, width - margin * 2f, 1f), Border);
+            GUI.Label(new Rect(margin, 32f, column, 24f), "MAGASA INTERACTIVE", captionStyle);
 
-            if (prompt == Prompt.None)
+            if (titleGuide)
             {
-                if (PauseButton(button, "Reanudar", true))
-                {
-                    session.TogglePause();
-                    return;
-                }
-                button.y += 47f;
-                if (PauseButton(button, "Reiniciar partida")) prompt = Prompt.Restart;
-                button.y += 47f;
-                if (PauseButton(button, "Salir del juego")) prompt = Prompt.Quit;
-                DrawVolume(panel);
-                GUI.Label(new Rect(panel.x, panel.y + 355f, width, 24f), "ESC  /  VOLVER AL JUEGO", centeredCaptionStyle);
+                DrawFieldGuide(new Rect(margin, (height - 420f) * .5f, column, 420f));
                 return;
             }
 
+            DrawEvergreen(margin + 11f, top + 22f, 26f, Amber);
+            Fill(new Rect(margin + 34f, top + 13f, 83f, 1f), FadedGold);
+            GUI.Label(new Rect(margin, top + 35f, column, 142f), "Lost in\nthe Forest", coverTitle);
+            GUI.Label(new Rect(margin, top + 183f, column, 46f),
+                "Sigue el sendero. No estás solo en el bosque.", openingLine);
+
+            var startButton = new Rect(margin, top + 250f, Mathf.Min(270f, column), 49f);
+            if (PauseButton(startButton, "Comenzar", true)) session.BeginJourney();
+            if (PauseButton(new Rect(startButton.x, startButton.y + 59f, startButton.width, 40f), "Controles"))
+                titleGuide = true;
+            if (width > 650f)
+                GUI.Label(new Rect(width - margin - 230f, bottom - 25f, 230f, 22f), "EL SENDERO DEL TEMPLO", smallRight);
+        }
+
+        private void DrawFieldGuide(Rect panel)
+        {
+            DrawFrame(panel);
+            GUI.Label(new Rect(panel.x + 22f, panel.y + 19f, panel.width - 44f, 42f), "Controles", titleStyle);
+            Fill(new Rect(panel.x + 23f, panel.y + 66f, panel.width - 46f, 1f), Border);
+            DrawBindings(panel.x + 12f, panel.y + 76f, panel.width - 24f);
+            if (PauseButton(new Rect(panel.x + 22f, panel.y + 356f, panel.width - 44f, 42f), "Volver a la portada", true))
+                titleGuide = false;
+        }
+
+        private void DrawPause(float screenWidth, float screenHeight)
+        {
+            Fill(new Rect(0f, 0f, screenWidth, screenHeight), Dimmer);
+            bool wide = screenWidth >= 700f;
+            float width = wide ? 624f : Mathf.Min(394f, screenWidth - 36f);
+            float height = wide ? 326f : 425f;
+            var panel = new Rect((screenWidth - width) * .5f, (screenHeight - height) * .5f, width, height);
+            DrawFrame(panel);
+
+            float left = panel.x + 28f;
+            float top = panel.y + 24f;
+            float inside = width - 56f;
+            GUI.Label(new Rect(left, top, inside, 20f), "LOST IN THE FOREST", captionStyle);
+            GUI.Label(new Rect(left, top + 22f, inside, 51f), "Partida en pausa", titleStyle);
+            Fill(new Rect(left, top + 82f, inside, 1f), Border);
+
+            var button = new Rect(left, top + 101f, wide ? 251f : inside, 45f);
+            if (prompt != Prompt.None)
+            {
+                DrawConfirmation(panel, button);
+                return;
+            }
+
+            if (PauseButton(button, "Reanudar", true))
+            {
+                session.TogglePause();
+                return;
+            }
+            button.y += 52f;
+            if (PauseButton(button, "Reiniciar partida")) prompt = Prompt.Restart;
+            button.y += 52f;
+            if (PauseButton(button, "Salir del juego")) prompt = Prompt.Quit;
+
+            float settingsX = wide ? panel.center.x + 23f : left;
+            float settingsY = wide ? top + 101f : top + 266f;
+            float settingsWidth = wide ? panel.xMax - 28f - settingsX : inside;
+            if (wide) Fill(new Rect(panel.center.x - 1f, settingsY, 1f, 148f), Border);
+            DrawVolume(new Rect(settingsX, settingsY, settingsWidth, 94f));
+            GUI.Label(new Rect(left, panel.yMax - 27f, inside, 18f), "ESC  /  VOLVER AL JUEGO", smallRight);
+        }
+
+        private void DrawConfirmation(Rect panel, Rect button)
+        {
             string detail = prompt == Prompt.Restart ? "Volverás al inicio del sendero." : "Se cerrará la partida actual.";
-            GUI.Label(new Rect(panel.x, panel.y + 139f, width, 32f), detail, centeredCaptionStyle);
-            button.y = panel.y + 188f;
+            GUI.Label(new Rect(button.x, button.y, panel.width - 56f, 38f), detail, openingLine);
+            button.y += 54f;
             if (PauseButton(button, "Cancelar", true))
             {
                 prompt = Prompt.None;
                 return;
             }
-            button.y += 47f;
+            button.y += 52f;
             if (!PauseButton(button, prompt == Prompt.Restart ? "Sí, reiniciar" : "Sí, salir")) return;
             if (prompt == Prompt.Restart) session.ResetRun();
             else QuitGame();
             prompt = Prompt.None;
         }
 
-        private void DrawVolume(Rect panel)
+        private void DrawVolume(Rect area)
         {
-            float x = panel.x + 32f;
-            float y = panel.y + 287f;
-            float width = panel.width - 64f;
-            Fill(new Rect(x, y, width, 1f), Border);
-            GUI.Label(new Rect(x, y + 6f, width - 58f, 22f), "Volumen del juego", actionStyle);
+            float x = area.x;
+            float y = area.y;
+            float width = area.width;
+            GUI.Label(new Rect(x, y, width, 20f), "AUDIO", captionStyle);
+            GUI.Label(new Rect(x, y + 23f, width - 62f, 32f), "Volumen general", actionStyle);
             int percent = Mathf.RoundToInt(session.Volume * 100f);
-            GUI.Label(new Rect(x + width - 56f, y + 6f, 56f, 22f),
-                percent == 0 ? "Silencio" : $"{percent} %", keyStyle);
+            GUI.Label(new Rect(x + width - 62f, y + 23f, 62f, 32f),
+                percent == 0 ? "Silencio" : $"{percent} %", smallRight);
 
             EventType input = Event.current.type;
             const float thumbWidth = 12f;
-            float sliderY = y + 41f;
+            float sliderY = y + 68f;
             Fill(new Rect(x + thumbWidth * .5f, sliderY - 1f, width - thumbWidth, 3f), AltRow);
             Fill(new Rect(x + thumbWidth * .5f, sliderY - 1f, (width - thumbWidth) * session.Volume, 3f), FadedGold);
             float volume = GUI.HorizontalSlider(new Rect(x, sliderY - 9f, width, 18f), session.Volume, 0f, 1f,
@@ -226,7 +299,6 @@ namespace Magasa.Forest
                 !Mathf.Approximately(volume, session.Volume))
                 session.SetVolume(volume);
         }
-
         private static void QuitGame()
         {
 #if UNITY_EDITOR
@@ -346,15 +418,15 @@ namespace Magasa.Forest
             GUI.Label(new Rect(x + 266f, y + 421f, 108f, 33f), "Pausar", actionStyle);
         }
 
-        private void DrawBindings(float x, float y)
+        private void DrawBindings(float x, float y, float width = 358f)
         {
             for (int i = 0; i < Bindings.Length; i++)
             {
                 float rowY = y + i * RowHeight;
                 var (key, action) = Bindings[i];
-                if (i % 2 == 0) Fill(new Rect(x, rowY, 358f, RowHeight), AltRow);
-                DrawKey(x + 5f, rowY + 3f, 120f, key);
-                GUI.Label(new Rect(x + 140f, rowY, 214f, RowHeight), action, actionStyle);
+                if (i % 2 == 0) Fill(new Rect(x, rowY, width, RowHeight), AltRow);
+                DrawKey(x + 5f, rowY + 3f, 112f, key);
+                GUI.Label(new Rect(x + 130f, rowY, width - 136f, RowHeight), action, actionStyle);
             }
         }
 
@@ -370,6 +442,7 @@ namespace Magasa.Forest
         {
             if (titleStyle != null) return;
             paper = MakePaper();
+            titleShade = MakeTitleShade();
             var installedFonts = Font.GetOSInstalledFontNames();
             foreach (string face in new[] { "Georgia", "Liberation Serif", "DejaVu Serif" })
             {
@@ -394,14 +467,18 @@ namespace Magasa.Forest
             resultMessageStyle = Label(17, Ink, FontStyle.Italic, TextAnchor.MiddleCenter);
             resultMessageStyle.wordWrap = true;
             resultHintStyle = Label(15, Ink);
-            pauseTitleStyle = Label(31, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
+            coverTitle = Label(57, Ink, FontStyle.Normal, TextAnchor.UpperLeft);
+            openingLine = Label(17, Muted, FontStyle.Italic);
+            openingLine.wordWrap = true;
+            smallRight = Label(12, FadedGold, FontStyle.Bold, TextAnchor.MiddleRight);
             centeredCaptionStyle = Label(12, Muted, FontStyle.Bold, TextAnchor.MiddleCenter);
             if (displayFont)
             {
                 titleStyle.font = displayFont;
                 resultTitleStyle.font = displayFont;
                 resultMessageStyle.font = displayFont;
-                pauseTitleStyle.font = displayFont;
+                coverTitle.font = displayFont;
+                openingLine.font = displayFont;
             }
             pauseButtonStyle = Label(16, Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
             pauseButtonStyle.hover.textColor = Color.white;
@@ -436,9 +513,34 @@ namespace Magasa.Forest
             return texture;
         }
 
+        private static Texture2D MakeTitleShade()
+        {
+            const int size = 96;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "Sombra del bosque",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float across = x / (size - 1f);
+                float edge = Mathf.Abs(y / (size - 1f) - .5f) * 2f;
+                float shade = Mathf.Clamp01(.94f - .87f * Mathf.SmoothStep(0f, 1f, across) + .27f * edge * edge);
+                pixels[y * size + x] = new Color32(9, 17, 13, (byte)Mathf.RoundToInt(shade * 255f));
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
         private void OnDestroy()
         {
             if (paper) Destroy(paper);
+            if (titleShade) Destroy(titleShade);
             if (displayFont) Destroy(displayFont);
         }
 

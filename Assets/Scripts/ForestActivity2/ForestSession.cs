@@ -73,6 +73,14 @@ namespace Magasa.Forest
         internal bool HasWon => state == State.Won;
         internal bool ShowDefeat => state == State.Fallen && Time.time >= defeatMessageAt;
         internal bool IsPaused { get; private set; }
+        internal bool IsAtTitle { get; private set; }
+
+        internal void BeginJourney()
+        {
+            if (!IsAtTitle) return;
+            IsAtTitle = false;
+            TogglePause();
+        }
         private const string VolumePreference = "Forest.MasterVolume";
         private const string AmbiencePath = "ForestAudio/soundreality-nature-forest-sound-537925";
         private float timeBeforePause = 1f;
@@ -175,6 +183,8 @@ namespace Magasa.Forest
             resultText = MakeText(result.gameObject, "", 0.021f);
             result.gameObject.SetActive(false);
             ResetRun();
+            TogglePause();
+            IsAtTitle = true;
         }
 
         private static void HideSpawnMarker(Transform marker)
@@ -198,6 +208,7 @@ namespace Magasa.Forest
         private void Update()
         {
             if (!walker || !goblins[GoblinCount - 1]) return;
+            if (IsAtTitle) return;
             var keys = Keyboard.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame)
             {
