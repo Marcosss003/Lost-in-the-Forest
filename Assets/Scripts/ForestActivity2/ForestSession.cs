@@ -237,7 +237,16 @@ namespace Magasa.Forest
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 pendingStrikeAt = 0f;
+                walker.SetGuard(false);
                 return;
+            }
+            bool dodging = walker.ReadCombatMovement(keys);
+            Mouse mouse = Mouse.current;
+            walker.SetGuard(mouse != null && mouse.rightButton.isPressed);
+            if (dodging || walker.Defending)
+            {
+                pendingStrikeAt = 0f;
+                if (playerPose) playerPose.CancelSwing();
             }
             UpdateSword(keys, Time.time);
             UpdateGoblins();
@@ -250,7 +259,7 @@ namespace Magasa.Forest
                 pendingStrikeAt = 0f;
                 ResolveStrike();
             }
-            if (keys != null && keys.fKey.wasPressedThisFrame &&
+            if (!walker.Dodging && !walker.Defending && keys != null && keys.fKey.wasPressedThisFrame &&
                 now >= nextStrike)
             {
                 nextStrike = now + SwordCooldown;
@@ -266,7 +275,11 @@ namespace Magasa.Forest
             {
                 if ((goblin.transform.position - walker.transform.position).sqrMagnitude > ActiveGoblinRadius * ActiveGoblinRadius) continue;
                 if (!goblin.Tick(walker, Time.deltaTime)) continue;
-                TakeDamage(Time.time);
+                if (walker.Blocks(goblin.transform.position))
+                {
+                    if (playerPose) playerPose.ShieldImpact();
+                }
+                else TakeDamage(Time.time);
                 if (state == State.Fallen) break;
             }
         }
@@ -286,7 +299,7 @@ namespace Magasa.Forest
 
         private void TakeDamage(float now)
         {
-            if (state != State.Playing || now < nextDamageAt) return;
+            if (state != State.Playing || now < nextDamageAt || walker.Evading) return;
 
             RemainingHealth--;
             // Varios goblins pueden atacar a la vez, pero no quitan toda la vida en un instante.

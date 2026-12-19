@@ -8,11 +8,15 @@ namespace Magasa.Forest
     {
         private const float WalkSpeed = 4.1f;
         private const float RunSpeed = 6.3f;
+        private const float GuardSpeed = 2.25f;
         private const float LookSensitivity = 0.105f;
         private const float Gravity = -23f;
         private const float JumpSpeed = 5.9f;
         private const float JumpBufferSeconds = .12f;
         private const float LedgeGraceSeconds = .09f;
+        private const float DodgeDuration = .32f;
+        private const float DodgeRecovery = .68f;
+        private const float DodgeSpeed = 9.5f;
         private static readonly Vector3 ShoulderViewOffset = new Vector3(.52f, .18f, -3.2f);
 
         private CharacterController body;
@@ -20,10 +24,18 @@ namespace Magasa.Forest
         private Vector3 movement;
         private float jumpBuffer, ledgeGrace;
         private float cameraDistance = 1f;
-        private bool playing;
+        private bool playing, shieldRaised;
+        private Vector3 dodgeDirection;
+        private float dodgeLeft, dodgeReadyAt, turnLeft;
         private Transform cameraPivot;
         internal Transform View { get; private set; }
         internal bool Running { get; private set; }
+        internal bool Dodging => dodgeLeft > 0f;
+        internal bool Defending => playing && shieldRaised && !Dodging && body.isGrounded;
+        internal bool Evading => dodgeLeft > .12f && body.isGrounded;
+        internal float DodgeProgress => Dodging ? 1f - dodgeLeft / DodgeDuration : 0f;
+        internal float DodgeSide => Vector3.Dot(transform.right, dodgeDirection);
+        internal float DodgeForward => Vector3.Dot(transform.forward, dodgeDirection);
 
         internal void Configure(CharacterController controller, Transform camera)
         {
@@ -44,6 +56,7 @@ namespace Magasa.Forest
             cameraPitch = 8f;
             verticalSpeed = -2f;
             jumpBuffer = ledgeGrace = 0f;
+            dodgeLeft = dodgeReadyAt = turnLeft = 0f;
             cameraDistance = 1f;
             movement = Vector3.zero;
             Running = false;
@@ -54,7 +67,7 @@ namespace Magasa.Forest
         internal void SetPlaying(bool active)
         {
             playing = active;
-            Running = false;
+            shieldRaised = Running = false;
             if (active) SetCursor(true);
         }
 
@@ -76,11 +89,49 @@ namespace Magasa.Forest
                 Vector2 delta = mouse.delta.ReadValue() * LookSensitivity;
                 cameraYaw = Mathf.Repeat(cameraYaw + delta.x, 360f);
                 cameraPitch = Mathf.Clamp(cameraPitch - delta.y, -79f, 79f);
-                ApplyLook();
             }
+            StepLook(Time.deltaTime);
             StepMotion(ReadMovement(keys), keys != null && keys.leftShiftKey.isPressed,
                 keys != null && keys.spaceKey.wasPressedThisFrame,
                 keys != null && keys.spaceKey.isPressed, Time.deltaTime);
+        }
+
+        internal bool ReadCombatMovement(Keyboard keys)
+        {
+            if (keys == null || !playing) return false;
+            if (keys.leftCtrlKey.wasPressedThisFrame && TryDodge(ReadMovement(keys), Time.time))
+                return true;
+            if (keys.qKey.wasPressedThisFrame) TryQuickTurn();
+            return false;
+        }
+
+        internal void SetGuard(bool raised) => shieldRaised = raised;
+
+        internal bool Blocks(Vector3 attackOrigin)
+        {
+            Vector3 direction = ForestSession.Horizontal(attackOrigin - transform.position);
+            return Defending && direction.sqrMagnitude > .001f &&
+                Vector3.Dot(transform.forward, direction.normalized) >= .5f;
+        }
+
+        internal bool TryQuickTurn()
+        {
+            if (!playing || Dodging || turnLeft > 0f) return false;
+            turnLeft = 180f;
+            return true;
+        }
+
+        internal bool TryDodge(Vector2 input, float now)
+        {
+            if (!playing || !body.isGrounded || Dodging || now < dodgeReadyAt) return false;
+
+            // Sin dirección, retrocede. Con WASD, se aparta en esa dirección.
+            if (input.sqrMagnitude < .01f) input = Vector2.down;
+            dodgeDirection = (transform.right * input.x + transform.forward * input.y).normalized;
+            dodgeLeft = DodgeDuration;
+            dodgeReadyAt = now + DodgeRecovery;
+            jumpBuffer = 0f;
+            return true;
         }
 
         private static Vector2 ReadMovement(Keyboard keys)
@@ -97,10 +148,23 @@ namespace Magasa.Forest
         internal void StepMotion(Vector2 input, bool wantsToRun, bool pressedJump, bool heldJump, float dt)
         {
             if (dt <= 0f) return;
-            Running = wantsToRun && input.y > 0f;
+            if (Dodging)
+            {
+                Running = false;
+                UpdateJump(false, false, dt);
+                float step = Mathf.Min(dodgeLeft, dt);
+                float speed = DodgeSpeed * Mathf.Lerp(.35f, 1f, dodgeLeft / DodgeDuration);
+                body.Move(dodgeDirection * (speed * step) + Vector3.up * (verticalSpeed * dt));
+                movement = dodgeDirection * (WalkSpeed * .5f);
+                dodgeLeft = Mathf.Max(0f, dodgeLeft - dt);
+                return;
+            }
+
+            bool guarding = Defending;
+            Running = !guarding && wantsToRun && input.y > 0f;
             input = Vector2.ClampMagnitude(input, 1f);
-            Vector3 desired = (transform.right * input.x + transform.forward * input.y) *
-                (Running ? RunSpeed : WalkSpeed);
+            float speedOnFoot = guarding ? GuardSpeed : Running ? RunSpeed : WalkSpeed;
+            Vector3 desired = (transform.right * input.x + transform.forward * input.y) * speedOnFoot;
             float acceleration = input.sqrMagnitude > .01f ? (body.isGrounded ? 28f : 17f) : 33f;
             movement = Vector3.MoveTowards(movement, desired, acceleration * dt);
             UpdateJump(pressedJump, heldJump, dt);
@@ -126,6 +190,14 @@ namespace Magasa.Forest
             }
             if (!held && verticalSpeed > 2.6f) verticalSpeed = 2.6f;
             verticalSpeed = Mathf.Max(verticalSpeed + Gravity * dt, -28f);
+        }
+
+        internal void StepLook(float dt)
+        {
+            float turn = Mathf.Min(turnLeft, 880f * dt);
+            turnLeft -= turn;
+            cameraYaw = Mathf.Repeat(cameraYaw + turn, 360f);
+            ApplyLook();
         }
 
         private void ApplyLook()

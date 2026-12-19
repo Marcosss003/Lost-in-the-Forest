@@ -21,6 +21,8 @@ namespace Magasa.Forest
         private Quaternion fallBody, fallLeftLeg, fallRightLeg, fallLeftArm, fallRightArm;
         private Renderer[] fallMeshes;
         private Renderer leftFoot, rightFoot;
+        private ForestWalker walker;
+        private float guardBlend, shieldRecoil;
         private Vector3 leftHipAnchor, rightHipAnchor;
 
         internal float AttackProgress => attackDuration <= 0f ? 0f : Mathf.Clamp01(1f - attackLeft / attackDuration);
@@ -31,6 +33,9 @@ namespace Magasa.Forest
             attackDuration = knight ? .58f : .52f;
             attackLeft = attackDuration;
         }
+
+        internal void CancelSwing() => attackLeft = 0f;
+        internal void ShieldImpact() => shieldRecoil = .22f;
 
         internal void Recoil()
         {
@@ -119,6 +124,7 @@ namespace Magasa.Forest
         {
             attackLeft = flinch = airBlend = blend = measured = runBlend = 0f;
             turnOffset = turnBlend = turnPhase = phase = 0f;
+            guardBlend = shieldRecoil = 0f;
             airborne = hasHeading = false;
             if (fallTime >= 0f)
             {
@@ -136,6 +142,7 @@ namespace Magasa.Forest
         internal void Bind(bool isKnight)
         {
             knight = isKnight;
+            if (knight) walker = transform.parent.GetComponent<ForestWalker>();
             cape = transform.Find("Manto");
             rest = transform.localPosition;
             previous = transform.parent.position;
@@ -209,6 +216,43 @@ namespace Magasa.Forest
             if (airborne) speed = 0f;
             if (knight) ReadTurn(transform.parent.eulerAngles.y, dt);
             StepPose(speed, dt);
+            if (!walker) return;
+            RaiseShield(dt);
+            if (walker.Dodging) LeanIntoDodge();
+        }
+
+        private void RaiseShield(float dt)
+        {
+            guardBlend = Mathf.MoveTowards(guardBlend, walker.Defending ? 1f : 0f, dt * 9f);
+            shieldRecoil = Mathf.Max(0f, shieldRecoil - dt);
+            if (guardBlend < .001f) return;
+
+            float weight = Mathf.SmoothStep(0f, 1f, guardBlend);
+            float impact = Mathf.Sin(shieldRecoil / .22f * Mathf.PI) * weight;
+            leftShoulder.localRotation = Quaternion.Slerp(leftShoulder.localRotation,
+                Quaternion.Euler(-71f + 18f * impact, -14f, 28f), weight);
+            rightShoulder.localRotation = Quaternion.Slerp(rightShoulder.localRotation,
+                Quaternion.Euler(12f, -23f, 17f), weight);
+            transform.localRotation *= Quaternion.Euler(7f * weight - 11f * impact, -10f * weight, 0f);
+            transform.localPosition += new Vector3(0f, -.07f * weight, -.10f * impact);
+        }
+
+        private void LeanIntoDodge()
+        {
+            float t = walker.DodgeProgress;
+            float weight = Mathf.SmoothStep(0f, 1f, t / .22f) *
+                Mathf.SmoothStep(1f, 0f, (t - .48f) / .52f);
+            float side = walker.DodgeSide;
+            float forward = walker.DodgeForward;
+            transform.localPosition += new Vector3(.10f * side, -.26f, .07f * forward) * weight;
+            transform.localRotation *= Quaternion.Euler(17f * forward * weight, 0f, -23f * side * weight);
+            leftHip.localRotation = Quaternion.Slerp(leftHip.localRotation,
+                Quaternion.Euler(-42f, -9f, -13f - 18f * side), weight);
+            rightHip.localRotation = Quaternion.Slerp(rightHip.localRotation,
+                Quaternion.Euler(30f, 9f, 13f - 18f * side), weight);
+            leftShoulder.localRotation = Quaternion.Slerp(leftShoulder.localRotation, Quaternion.Euler(-55f, -12f, -8f), weight);
+            rightShoulder.localRotation = Quaternion.Slerp(rightShoulder.localRotation, Quaternion.Euler(-27f, 15f, 28f), weight);
+            if (cape) cape.localRotation *= Quaternion.Euler(24f * weight, -22f * side * weight, 0f);
         }
 
         // La cámara apunta al instante. El cuerpo termina el giro con un paso corto.

@@ -7,7 +7,7 @@ namespace Magasa.Forest
     {
         private const float AutoHideDistance = 4f;
         private const float PanelWidth = 390f;
-        private const float PanelHeight = 370f;
+        private const float PanelHeight = 468f;
         private const float RowHeight = 30f;
 
         private static readonly (string Key, string Action)[] Bindings =
@@ -17,13 +17,19 @@ namespace Magasa.Forest
             ("Mayús izq.", "Correr hacia delante"),
             ("Espacio", "Saltar · mantén para subir más"),
             ("F", "Atacar con la espada"),
+            ("Clic derecho", "Cubrirte con el escudo"),
+            ("Ctrl izq.", "Esquivar · sin moverte, atrás"),
+            ("Q", "Media vuelta"),
             ("R", "Volver al inicio")
         };
 
         private static readonly Color Ink = new Color(.93f, .95f, .89f);
         private static readonly Color Amber = new Color(.98f, .80f, .43f);
         private static readonly Color Border = new Color(.47f, .39f, .23f);
-        private static readonly Color Pine = new Color(.045f, .085f, .075f, .96f);
+        private static readonly Color Pine = new Color(.047f, .085f, .068f, .98f);
+        private static readonly Color FadedGold = new Color(.72f, .61f, .39f);
+        private static readonly Color Muted = new Color(.73f, .80f, .72f);
+        private static readonly Color Dimmer = new Color(.016f, .026f, .022f, .64f);
         private static readonly Color KeyBackground = new Color(.14f, .22f, .18f);
         private static readonly Color AltRow = new Color(.09f, .14f, .12f);
         private static readonly Color Shadow = new Color(0f, 0f, 0f, .35f);
@@ -36,6 +42,8 @@ namespace Magasa.Forest
         private GUIStyle titleStyle, actionStyle, keyStyle, captionStyle;
         private GUIStyle resultTitleStyle, resultMessageStyle, resultHintStyle;
         private GUIStyle pauseTitleStyle, pauseButtonStyle, centeredCaptionStyle;
+        private Font displayFont;
+        private Texture2D paper;
         private enum Prompt { None, Restart, Quit }
         private Prompt prompt;
         private float resultShownAt = -1f;
@@ -70,7 +78,8 @@ namespace Magasa.Forest
         private void OnGUI()
         {
             EnsureStyles();
-            float scale = Mathf.Min(1f, Screen.width / (PanelWidth + 40f), Screen.height / (PanelHeight + 85f));
+            float idealScale = Mathf.Clamp(Screen.height / 900f, .85f, 1.4f);
+            float scale = Mathf.Min(idealScale, Screen.width / (PanelWidth + 40f), Screen.height / (PanelHeight + 85f));
             Matrix4x4 previousMatrix = GUI.matrix;
             Color previousColor = GUI.color;
             try
@@ -112,17 +121,20 @@ namespace Magasa.Forest
             if (resultShownAt < 0f) resultShownAt = Time.unscaledTime;
             float settle = Mathf.SmoothStep(12f, 0f, (Time.unscaledTime - resultShownAt) / .32f);
             float width = Mathf.Min(510f, screenWidth - 40f);
-            const float height = 237f;
+            const float height = 248f;
             float x = (screenWidth - width) * .5f;
             float y = (screenHeight - height) * .67f + settle;
             float center = x + width * .5f;
+            Fill(new Rect(0f, 0f, screenWidth, screenHeight), new Color(.01f, .018f, .014f, .28f));
             DrawFrame(new Rect(x, y, width, height));
+            DrawEvergreen(x + 39f, y + height - 19f, 42f, Border);
+            DrawEvergreen(x + width - 39f, y + height - 19f, 42f, Border);
 
             if (won) DrawTempleGlyph(center, y + 19f);
             else DrawFallenBlade(center, y + 18f);
             GUI.Label(new Rect(x + 12f, y + 46f, width - 24f, 46f),
                 won ? "VICTORIA" : "Has muerto", resultTitleStyle);
-            Fill(new Rect(center - 29f, y + 103f, 58f, 1f), Border);
+            Rule(center, y + 103f, 110f);
             GUI.Label(new Rect(x + 20f, y + 114f, width - 40f, 60f),
                 won ? "El bosque recuerda cada pisada.\nEl templo guarda las que nunca volvieron."
                     : "El sendero no termina aquí.", resultMessageStyle);
@@ -150,14 +162,16 @@ namespace Magasa.Forest
 
         private void DrawPause(float screenWidth, float screenHeight)
         {
-            Fill(new Rect(0f, 0f, screenWidth, screenHeight), Shadow);
-            float width = Mathf.Min(356f, screenWidth - 36f);
-            const float height = 342f;
+            Fill(new Rect(0f, 0f, screenWidth, screenHeight), Dimmer);
+            float width = Mathf.Min(386f, screenWidth - 36f);
+            const float height = 392f;
             var panel = new Rect((screenWidth - width) * .5f, (screenHeight - height) * .5f, width, height);
             DrawFrame(panel);
-            GUI.Label(new Rect(panel.x, panel.y + 20f, width, 22f), "LOST IN THE FOREST", centeredCaptionStyle);
-            GUI.Label(new Rect(panel.x, panel.y + 43f, width, 45f), "Pausa", pauseTitleStyle);
-            var button = new Rect(panel.x + 32f, panel.y + 102f, width - 64f, 38f);
+            DrawEvergreen(panel.center.x, panel.y + 40f, 24f, Amber);
+            GUI.Label(new Rect(panel.x, panel.y + 46f, width, 22f), "LOST IN THE FOREST", centeredCaptionStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 65f, width, 45f), "Pausa", pauseTitleStyle);
+            Rule(panel.center.x, panel.y + 118f, 116f);
+            var button = new Rect(panel.x + 32f, panel.y + 140f, width - 64f, 39f);
 
             if (prompt == Prompt.None)
             {
@@ -171,13 +185,13 @@ namespace Magasa.Forest
                 button.y += 47f;
                 if (PauseButton(button, "Salir del juego")) prompt = Prompt.Quit;
                 DrawVolume(panel);
-                GUI.Label(new Rect(panel.x, panel.y + 307f, width, 24f), "Esc  ·  Volver al juego", centeredCaptionStyle);
+                GUI.Label(new Rect(panel.x, panel.y + 355f, width, 24f), "ESC  /  VOLVER AL JUEGO", centeredCaptionStyle);
                 return;
             }
 
             string detail = prompt == Prompt.Restart ? "Volverás al inicio del sendero." : "Se cerrará la partida actual.";
-            GUI.Label(new Rect(panel.x, panel.y + 94f, width, 32f), detail, centeredCaptionStyle);
-            button.y = panel.y + 143f;
+            GUI.Label(new Rect(panel.x, panel.y + 139f, width, 32f), detail, centeredCaptionStyle);
+            button.y = panel.y + 188f;
             if (PauseButton(button, "Cancelar", true))
             {
                 prompt = Prompt.None;
@@ -193,7 +207,7 @@ namespace Magasa.Forest
         private void DrawVolume(Rect panel)
         {
             float x = panel.x + 32f;
-            float y = panel.y + 244f;
+            float y = panel.y + 287f;
             float width = panel.width - 64f;
             Fill(new Rect(x, y, width, 1f), Border);
             GUI.Label(new Rect(x, y + 6f, width - 58f, 22f), "Volumen del juego", actionStyle);
@@ -202,7 +216,12 @@ namespace Magasa.Forest
                 percent == 0 ? "Silencio" : $"{percent} %", keyStyle);
 
             EventType input = Event.current.type;
-            float volume = GUI.HorizontalSlider(new Rect(x, y + 34f, width, 17f), session.Volume, 0f, 1f);
+            const float thumbWidth = 12f;
+            float sliderY = y + 41f;
+            Fill(new Rect(x + thumbWidth * .5f, sliderY - 1f, width - thumbWidth, 3f), AltRow);
+            Fill(new Rect(x + thumbWidth * .5f, sliderY - 1f, (width - thumbWidth) * session.Volume, 3f), FadedGold);
+            float volume = GUI.HorizontalSlider(new Rect(x, sliderY - 9f, width, 18f), session.Volume, 0f, 1f,
+                GUIStyle.none, sliderThumb);
             if (input != EventType.Layout && input != EventType.Repaint &&
                 !Mathf.Approximately(volume, session.Volume))
                 session.SetVolume(volume);
@@ -220,20 +239,57 @@ namespace Magasa.Forest
         private bool PauseButton(Rect area, string title, bool primary = false)
         {
             bool hover = area.Contains(Event.current.mousePosition);
-            Fill(area, primary || hover ? KeyBackground : AltRow);
-            Fill(new Rect(area.x, area.y, 2f, area.height), primary || hover ? Amber : Border);
+            Fill(area, hover ? new Color(.22f, .31f, .22f) : primary ? KeyBackground : AltRow);
+            Fill(new Rect(area.x, area.yMax - 1f, area.width, 1f), primary || hover ? FadedGold : Border);
+            if (primary || hover) Diamond(area.x + 17f, area.center.y, 3, Amber);
             return GUI.Button(area, title, pauseButtonStyle);
         }
 
-        private static void DrawFrame(Rect panel)
+        private void DrawFrame(Rect panel)
         {
             Fill(new Rect(panel.x + 4f, panel.y + 6f, panel.width, panel.height), Shadow);
             Fill(panel, Pine);
+            GUI.DrawTexture(panel, paper, ScaleMode.StretchToFill);
             Fill(new Rect(panel.x + 5f, panel.y + 5f, panel.width - 10f, 1f), Border);
             Fill(new Rect(panel.x + 5f, panel.yMax - 6f, panel.width - 10f, 1f), Border);
             Fill(new Rect(panel.x + 5f, panel.y + 5f, 1f, panel.height - 10f), Border);
             Fill(new Rect(panel.xMax - 6f, panel.y + 5f, 1f, panel.height - 10f), Border);
-            Fill(new Rect(panel.center.x - 19f, panel.y + 5f, 38f, 1f), Amber);
+            Fill(new Rect(panel.center.x - 19f, panel.y + 5f, 38f, 1f), FadedGold);
+            Diamond(panel.x + 6f, panel.y + 6f, 3, FadedGold);
+            Diamond(panel.xMax - 7f, panel.y + 6f, 3, FadedGold);
+            Diamond(panel.x + 6f, panel.yMax - 6f, 3, FadedGold);
+            Diamond(panel.xMax - 7f, panel.yMax - 6f, 3, FadedGold);
+        }
+
+        private static void Rule(float center, float y, float width)
+        {
+            Fill(new Rect(center - width * .5f, y, width, 1f), Border);
+            Diamond(center, y, 4, FadedGold);
+        }
+
+        private static void Diamond(float x, float y, int radius, Color tint)
+        {
+            for (int row = -radius; row <= radius; row++)
+            {
+                float half = radius - Mathf.Abs(row);
+                Fill(new Rect(x - half, y + row, 2f * half + 1f, 1f), tint);
+            }
+        }
+
+        // Una pequeña marca de grabado, la misma que aparece en la guía del viajero.
+        private static void DrawEvergreen(float x, float ground, float height, Color tint)
+        {
+            Fill(new Rect(x - .5f, ground - height, 1f, height), tint);
+            for (int tier = 0; tier < 4; tier++)
+            {
+                float tip = ground - height + height * .16f * tier;
+                int length = Mathf.RoundToInt(height * (.19f + tier * .038f));
+                for (int segment = 1; segment <= length; segment++)
+                {
+                    Fill(new Rect(x - segment, tip + segment, 1.4f, 1.35f), tint);
+                    Fill(new Rect(x + segment - 1f, tip + segment, 1.4f, 1.35f), tint);
+                }
+            }
         }
 
         private static void DrawTempleGlyph(float center, float top)
@@ -252,25 +308,20 @@ namespace Magasa.Forest
         private void DrawHealthBar(float x, float y)
         {
             if (!session) return;
-            Fill(new Rect(x, y, 134f, 42f), Pine);
-            Fill(new Rect(x, y, 134f, 2f), Amber);
+            DrawFrame(new Rect(x, y, 134f, 42f));
             GUI.Label(new Rect(x + 10f, y + 6f, 42f, 29f), "VIDA", captionStyle);
             for (int i = 0; i < ForestSession.MaxHealth; i++)
             {
-                var slot = new Rect(x + 57f + i * 22f, y + 11f, 17f, 20f);
-                Fill(slot, Border);
-                slot = new Rect(slot.x + 1f, slot.y + 1f, slot.width - 2f, slot.height - 2f);
-                Fill(slot, i < session.RemainingHealth ? new Color(.93f, .34f, .22f) : AltRow);
+                float center = x + 64f + i * 22f;
+                Diamond(center, y + 21f, 8, Border);
+                Diamond(center, y + 21f, 6, i < session.RemainingHealth ? new Color(.90f, .40f, .30f) : AltRow);
             }
         }
 
         private void DrawPanel(float x, float y)
         {
             float height = expanded ? PanelHeight : 48f;
-            Fill(new Rect(x + 4f, y + 5f, PanelWidth, height), Shadow);
-            Fill(new Rect(x, y, PanelWidth, height), Pine);
-            Fill(new Rect(x, y, PanelWidth, 3f), Amber);
-            Fill(new Rect(x, y + height - 1f, PanelWidth, 1f), Border);
+            DrawFrame(new Rect(x, y, PanelWidth, height));
 
             if (!expanded)
             {
@@ -281,16 +332,18 @@ namespace Magasa.Forest
                 return;
             }
 
-            GUI.Label(new Rect(x + 17f, y + 10f, 356f, 23f), "GUÍA DEL VIAJERO", captionStyle);
-            GUI.Label(new Rect(x + 16f, y + 32f, 360f, 45f), "Lost in the Forest", titleStyle);
-            GUI.Label(new Rect(x + 17f, y + 79f, 356f, 28f), "Objetivo: llega al templo", actionStyle);
-            Fill(new Rect(x + 17f, y + 114f, 356f, 1f), Border);
-            DrawBindings(x + 16f, y + 123f);
-            Fill(new Rect(x + 17f, y + 314f, 356f, 1f), Border);
-            DrawKey(x + 17f, y + 329f, 45f, "Tab");
-            GUI.Label(new Rect(x + 69f, y + 325f, 120f, 33f), "Ocultar guía", actionStyle);
-            DrawKey(x + 210f, y + 329f, 45f, "Esc");
-            GUI.Label(new Rect(x + 262f, y + 325f, 111f, 33f), "Pausar", actionStyle);
+            GUI.Label(new Rect(x + 21f, y + 16f, 325f, 23f), "GUÍA DEL VIAJERO", captionStyle);
+            GUI.Label(new Rect(x + 20f, y + 38f, 310f, 45f), "Lost in the Forest", titleStyle);
+            GUI.Label(new Rect(x + 21f, y + 82f, 305f, 28f), "Sigue el sendero hasta el templo.", actionStyle);
+            DrawEvergreen(x + 350f, y + 96f, 43f, FadedGold);
+            DrawEvergreen(x + 365f, y + 96f, 24f, Border);
+            Rule(x + PanelWidth * .5f, y + 119f, PanelWidth - 42f);
+            DrawBindings(x + 16f, y + 133f);
+            Fill(new Rect(x + 21f, y + 412f, PanelWidth - 42f, 1f), Border);
+            DrawKey(x + 21f, y + 425f, 45f, "Tab");
+            GUI.Label(new Rect(x + 75f, y + 421f, 130f, 33f), "Ocultar guía", actionStyle);
+            DrawKey(x + 212f, y + 425f, 45f, "Esc");
+            GUI.Label(new Rect(x + 266f, y + 421f, 108f, 33f), "Pausar", actionStyle);
         }
 
         private void DrawBindings(float x, float y)
@@ -309,13 +362,31 @@ namespace Magasa.Forest
         {
             var rect = new Rect(x, y, width, 24f);
             Fill(rect, KeyBackground);
+            Fill(new Rect(x + 1f, y + 22f, width - 2f, 1f), Border);
             GUI.Label(rect, text, keyStyle);
         }
 
         private void EnsureStyles()
         {
             if (titleStyle != null) return;
-            titleStyle = Label(29, Color.white, FontStyle.Bold);
+            paper = MakePaper();
+            var installedFonts = Font.GetOSInstalledFontNames();
+            foreach (string face in new[] { "Georgia", "Liberation Serif", "DejaVu Serif" })
+            {
+                if (System.Array.IndexOf(installedFonts, face) < 0) continue;
+                displayFont = Font.CreateDynamicFontFromOSFont(face, 34);
+                if (displayFont) break;
+            }
+            sliderThumb = new GUIStyle(GUI.skin.horizontalSliderThumb)
+            {
+                fixedWidth = 12f,
+                fixedHeight = 16f,
+                margin = new RectOffset()
+            };
+            sliderThumb.normal.background = Texture2D.whiteTexture;
+            sliderThumb.hover.background = Texture2D.whiteTexture;
+            sliderThumb.active.background = Texture2D.whiteTexture;
+            titleStyle = Label(32, Ink, FontStyle.Bold);
             actionStyle = Label(15, Ink);
             keyStyle = Label(13, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
             captionStyle = Label(12, Amber, FontStyle.Bold);
@@ -324,10 +395,51 @@ namespace Magasa.Forest
             resultMessageStyle.wordWrap = true;
             resultHintStyle = Label(15, Ink);
             pauseTitleStyle = Label(31, Amber, FontStyle.Bold, TextAnchor.MiddleCenter);
-            centeredCaptionStyle = Label(12, Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
+            centeredCaptionStyle = Label(12, Muted, FontStyle.Bold, TextAnchor.MiddleCenter);
+            if (displayFont)
+            {
+                titleStyle.font = displayFont;
+                resultTitleStyle.font = displayFont;
+                resultMessageStyle.font = displayFont;
+                pauseTitleStyle.font = displayFont;
+            }
             pauseButtonStyle = Label(16, Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
             pauseButtonStyle.hover.textColor = Color.white;
             pauseButtonStyle.active.textColor = Amber;
+        }
+
+        private GUIStyle sliderThumb;
+
+        private static Texture2D MakePaper()
+        {
+            const int size = 160;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "Papel teñido",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int grain = ((x * 53 ^ y * 97 ^ (x * y * 31)) & 15) - 7;
+                float gradient = (float)y / size;
+                float light = Mathf.Max(0f, 1f - Mathf.Abs((float)x / size - .23f) * 1.5f);
+                int tone = Mathf.RoundToInt(7 * gradient + 6 * light * gradient + grain * .45f);
+                pixels[y * size + x] = new Color32((byte)(13 + tone), (byte)(23 + tone),
+                    (byte)(19 + tone), 253);
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        private void OnDestroy()
+        {
+            if (paper) Destroy(paper);
+            if (displayFont) Destroy(displayFont);
         }
 
         private static void Fill(Rect area, Color tint)
