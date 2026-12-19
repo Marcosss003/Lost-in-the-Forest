@@ -45,6 +45,7 @@ namespace Magasa.Forest
         private Font displayFont;
         private Texture2D paper, titleShade, trailEtching, forestSketch;
         private GUIStyle coverTitle, openingLine, smallRight, primaryButtonStyle, chapterLabel;
+        private GUIStyle cardNote, cardNumber, mapLabel, mapCaption;
         private bool titleGuide;
         private Texture2D studioLogo;
         private const float LogoDuration = 3.15f;
@@ -224,119 +225,186 @@ namespace Magasa.Forest
         private void DrawTitle(float width, float height)
         {
             GUI.DrawTexture(new Rect(0f, 0f, width, height), titleShade, ScaleMode.StretchToFill);
-            float margin = Mathf.Max(25f, width * .072f);
-            float column = Mathf.Min(width - margin * 2f, 515f);
+            float margin = Mathf.Max(25f, width * .074f);
+            float column = Mathf.Min(width - margin * 2f, 505f);
             if (coverShownAt < 0f) coverShownAt = Time.unscaledTime;
             float arrival = Mathf.Clamp01((Time.unscaledTime - coverShownAt) / .42f);
 
             if (titleGuide)
             {
-                DrawFieldGuide(new Rect(margin, (height - 440f) * .5f, Mathf.Min(column, 455f), 440f));
+                DrawFieldGuide(width, height);
                 return;
             }
 
-            var brass = new Color(.72f, .61f, .39f, .67f);
-            float edge = Mathf.Max(11f, margin * .36f);
-            var border = new Rect(edge, edge, width - 2f * edge, height - 2f * edge);
-            DrawMargin(border, brass);
-
-            // El grabado queda fuera de la columna de lectura, incluso en ventana.
+            var brass = new Color(.78f, .66f, .43f, .75f);
             if (width >= 790f)
             {
-                float plateWidth = Mathf.Min(width * .405f, 475f);
-                float plateHeight = Mathf.Min(height * .53f, plateWidth * .78f);
-                var plate = new Rect(width - margin - plateWidth, (height - plateHeight) * .47f,
+                float plateWidth = Mathf.Min(width * .405f, 480f);
+                float plateHeight = Mathf.Min(height * .60f, plateWidth * .94f);
+                var plate = new Rect(width - margin - plateWidth, (height - plateHeight) * .44f,
                     plateWidth, plateHeight);
-                GUI.DrawTexture(plate, forestSketch, ScaleMode.ScaleToFit);
+                column = Mathf.Min(column, plate.x - margin - 24f);
+                DrawMapPlate(plate);
             }
 
-            float top = Mathf.Max(42f, (height - 414f) * .47f) + 10f * (1f - arrival);
-            float size = Mathf.Clamp(column * .18f, 53f, 89f);
+            float top = Mathf.Max(39f, (height - 422f) * .47f) + 10f * (1f - arrival);
+            float size = Mathf.Clamp(column * .18f, 52f, 88f);
             coverTitle.fontSize = Mathf.RoundToInt(size);
-            GUI.Label(new Rect(margin, top, column, 22f), "EL SENDERO DEL TEMPLO", chapterLabel);
-            Fill(new Rect(margin, top + 32f, 82f, 1f), brass);
-            Diamond(margin + 85f, top + 32f, 2, FadedGold);
+            Fill(new Rect(margin, top + 11f, 21f, 1f), brass);
+            GUI.Label(new Rect(margin + 32f, top, column - 32f, 23f), "EL SENDERO DEL TEMPLO", chapterLabel);
 
-            float titleTop = top + 43f;
+            float titleTop = top + 35f;
             GUI.Label(new Rect(margin - 4f, titleTop, column, size + 22f), "Lost in", coverTitle);
             GUI.Label(new Rect(margin - 4f, titleTop + size * .85f, column, size + 22f), "the Forest", coverTitle);
-            float lineTop = titleTop + size * 1.85f + 22f;
-            GUI.Label(new Rect(margin, lineTop, column, 36f), "Entre los pinos, aún queda un sendero.", openingLine);
+            float lineTop = titleTop + size * 1.85f + 20f;
+            GUI.Label(new Rect(margin, lineTop, column, 38f),
+                "El sendero se pierde entre los pinos.", openingLine);
 
             var play = new Rect(margin, lineTop + 51f, Mathf.Min(264f, column), 49f);
             if (PauseButton(play, "Comenzar", true, "Intro")) session.BeginJourney();
             var guide = new Rect(play.x, play.yMax + 8f, play.width, 40f);
-            if (PauseButton(guide, "Controles", false, "Tab")) titleGuide = true;
+            if (QuietButton(guide, "Controles", "Tab")) titleGuide = true;
         }
 
-        private static void DrawMargin(Rect area, Color tint)
+        private void DrawMapPlate(Rect plate)
         {
-            const float corner = 24f;
-            Fill(new Rect(area.x, area.y, area.width, 1f), tint * new Color(1f, 1f, 1f, .44f));
-            Fill(new Rect(area.x, area.yMax, area.width, 1f), tint * new Color(1f, 1f, 1f, .44f));
-            foreach (float x in new[] { area.x, area.xMax })
+            if (plate.width < 28f || plate.height < 32f) return;
+
+            var slate = new Color(.057f, .103f, .096f, 1f);
+            var well = new Color(.085f, .140f, .128f, 1f);
+            var rule = new Color(.26f, .35f, .31f, 1f);
+            Fill(plate, slate);
+
+            float inset = Mathf.Min(Mathf.Clamp(plate.width * .055f, 8f, 26f), plate.height * .25f);
+            bool showCaption = plate.height >= 115f && plate.width >= 170f;
+            float footer = showCaption ? 36f : 0f;
+            var art = new Rect(plate.x + inset, plate.y + inset, plate.width - inset * 2f, plate.height - inset * 2f - footer);
+            Fill(art, well);
+            if (forestSketch)
             {
-                float start = x == area.x ? x : x - corner;
-                Fill(new Rect(start, area.y, corner, 1f), tint);
-                Fill(new Rect(start, area.yMax, corner, 1f), tint);
-                Fill(new Rect(x, area.y, 1f, corner), tint);
-                Fill(new Rect(x, area.yMax - corner, 1f, corner), tint);
+                float breathingRoom = Mathf.Clamp(Mathf.Min(art.width, art.height) * .04f, 2f, 12f);
+                var print = new Rect(art.x + breathingRoom, art.y + breathingRoom,
+                    art.width - breathingRoom * 2f, art.height - breathingRoom * 2f);
+                if (print.width > 0f && print.height > 0f)
+                    GUI.DrawTexture(print, forestSketch, ScaleMode.ScaleToFit, true);
+            }
+
+            if (!showCaption) return;
+
+            float baseline = art.yMax + 8f;
+            Fill(new Rect(art.x, baseline, art.width, 1f), rule);
+            GUI.Label(new Rect(art.x, baseline + 4f, art.width - 30f, 21f),
+                plate.width >= 265f ? "Templo entre los pinos" : "El templo", mapCaption);
+            GUI.Label(new Rect(art.xMax - 28f, baseline + 4f, 28f, 21f), "01", mapLabel);
+        }
+
+        private bool QuietButton(Rect area, string title, string shortcut)
+        {
+            bool hover = area.Contains(Event.current.mousePosition);
+            if (hover) Fill(area, new Color(.14f, .21f, .17f, .82f));
+            Fill(new Rect(area.x, area.yMax - 1f, area.width, 1f), hover ? FadedGold : Border);
+            bool pressed = GUI.Button(area, title, pauseButtonStyle);
+            if (shortcut != null)
+            {
+                var tag = new Rect(area.xMax - 55f, area.y + 8f, 41f, area.height - 16f);
+                Fill(tag, hover ? AltRow : KeyBackground);
+                GUI.Label(tag, shortcut, keyStyle);
+            }
+            return pressed;
+        }
+
+        private void DrawFieldGuide(float screenWidth, float screenHeight)
+        {
+            bool wide = screenWidth >= 842f;
+            float width = Mathf.Min(wide ? 770f : 471f, screenWidth - 36f);
+            float height = wide ? 388f : 516f;
+            var panel = new Rect((screenWidth - width) * .5f, (screenHeight - height) * .5f, width, height);
+            Fill(new Rect(0f, 0f, screenWidth, screenHeight), new Color(.025f, .04f, .029f, .46f));
+            DrawFrame(panel);
+            DrawMenuHeading(panel, "Controles", "Guía del viajero", "01");
+
+            float x = panel.x + 25f, y = panel.y + 105f, inside = width - 50f;
+            if (wide)
+            {
+                float half = (inside - 32f) * .5f;
+                DrawBindingGroup(x, y, half, "Moverse", MovementBindings);
+                DrawBindingGroup(x + half + 32f, y, half, "Combatir y volver", CombatBindings);
+                Fill(new Rect(x + half + 16f, y + 4f, 1f, 185f), Border);
+            }
+            else
+            {
+                DrawBindingGroup(x, y, inside, "Moverse", MovementBindings);
+                DrawBindingGroup(x, y + 173f, inside, "Combatir y volver", CombatBindings);
+            }
+
+            float footer = panel.yMax - 54f;
+            Fill(new Rect(x, footer - 6f, inside, 1f), Border);
+            if (QuietButton(new Rect(x, footer, Mathf.Min(243f, inside), 36f), "Volver a la portada", "Esc"))
+                titleGuide = false;
+        }
+
+        private static readonly int[] MovementBindings = { 0, 1, 2, 3, 7 };
+        private static readonly int[] CombatBindings = { 4, 5, 6, 8 };
+
+        private void DrawBindingGroup(float x, float y, float width, string group, int[] rows)
+        {
+            GUI.Label(new Rect(x, y, width, 25f), group, cardNote);
+            float rowY = y + 28f;
+            foreach (int index in rows)
+            {
+                var (key, action) = Bindings[index];
+                float keyWidth = width < 345f ? 101f : 111f;
+                DrawKey(x, rowY + 2f, keyWidth, key);
+                GUI.Label(new Rect(x + keyWidth + 12f, rowY, width - keyWidth - 12f, 27f), action, actionStyle);
+                rowY += 28f;
             }
         }
 
-        private void DrawFieldGuide(Rect panel)
+        private void DrawMenuHeading(Rect panel, string title, string note, string index)
         {
-            DrawFrame(panel);
-            GUI.Label(new Rect(panel.x + 22f, panel.y + 16f, panel.width - 44f, 24f), "GUÍA DEL VIAJERO", captionStyle);
-            GUI.Label(new Rect(panel.x + 22f, panel.y + 40f, panel.width - 44f, 45f), "Controles", titleStyle);
-            GUI.DrawTexture(new Rect(panel.xMax - 105f, panel.y + 22f, 78f, 37f), trailEtching, ScaleMode.ScaleToFit);
-            Fill(new Rect(panel.x + 22f, panel.y + 87f, panel.width - 44f, 1f), Border);
-            DrawBindings(panel.x + 18f, panel.y + 98f, panel.width - 36f);
-            if (PauseButton(new Rect(panel.x + 22f, panel.y + 376f, panel.width - 44f, 43f),
-                "Volver a la portada", true, "Esc"))
-                titleGuide = false;
+            float x = panel.x + 25f, top = panel.y + 19f, width = panel.width - 50f;
+            GUI.Label(new Rect(x, top, width - 70f, 44f), title, titleStyle);
+            GUI.Label(new Rect(x, top + 42f, width - 70f, 25f), note, cardNote);
+            GUI.Label(new Rect(x + width - 57f, top + 5f, 57f, 55f), index, cardNumber);
+            Fill(new Rect(x, top + 72f, width, 1f), Border);
+            Fill(new Rect(x, top + 72f, 29f, 1f), FadedGold);
         }
 
         private void DrawPause(float screenWidth, float screenHeight)
         {
             Fill(new Rect(0f, 0f, screenWidth, screenHeight), Dimmer);
-            bool wide = screenWidth >= 700f;
-            float width = wide ? 624f : Mathf.Min(394f, screenWidth - 36f);
-            float height = wide ? 326f : 425f;
+            bool wide = screenWidth >= 710f;
+            float width = wide ? 652f : Mathf.Min(433f, screenWidth - 36f);
+            float height = wide ? 332f : 438f;
             var panel = new Rect((screenWidth - width) * .5f, (screenHeight - height) * .5f, width, height);
             DrawFrame(panel);
+            DrawMenuHeading(panel, "En pausa", "Lost in the Forest", "02");
 
-            float left = panel.x + 28f;
-            float top = panel.y + 24f;
-            float inside = width - 56f;
-            GUI.Label(new Rect(left, top, inside, 20f), "LOST IN THE FOREST", captionStyle);
-            GUI.Label(new Rect(left, top + 22f, inside, 51f), "En pausa", titleStyle);
-            GUI.DrawTexture(new Rect(panel.xMax - 139f, top + 12f, 105f, 49f), trailEtching, ScaleMode.ScaleToFit);
-            Fill(new Rect(left, top + 82f, inside, 1f), Border);
-
-            var button = new Rect(left, top + 101f, wide ? 251f : inside, 45f);
+            float left = panel.x + 25f, inside = width - 50f;
+            var button = new Rect(left, panel.y + 105f, wide ? 273f : inside, 45f);
             if (prompt != Prompt.None)
             {
                 DrawConfirmation(panel, button);
                 return;
             }
 
-            if (PauseButton(button, "Reanudar", true))
+            if (PauseButton(button, "Reanudar", true, "Esc"))
             {
                 session.TogglePause();
                 return;
             }
-            button.y += 52f;
-            if (PauseButton(button, "Reiniciar partida")) prompt = Prompt.Restart;
-            button.y += 52f;
-            if (PauseButton(button, "Salir del juego")) prompt = Prompt.Quit;
+            button.y += 53f;
+            if (QuietButton(button, "Reiniciar partida", null)) prompt = Prompt.Restart;
+            button.y += 50f;
+            if (QuietButton(button, "Salir del juego", null)) prompt = Prompt.Quit;
 
-            float settingsX = wide ? panel.center.x + 23f : left;
-            float settingsY = wide ? top + 101f : top + 266f;
-            float settingsWidth = wide ? panel.xMax - 28f - settingsX : inside;
-            if (wide) Fill(new Rect(panel.center.x - 1f, settingsY, 1f, 148f), Border);
+            float settingsX = wide ? panel.center.x + 26f : left;
+            float settingsY = wide ? panel.y + 111f : panel.y + 268f;
+            float settingsWidth = wide ? panel.xMax - 25f - settingsX : inside;
+            if (wide) Fill(new Rect(panel.center.x - 3f, settingsY, 1f, 146f), Border);
+            else Fill(new Rect(settingsX, settingsY - 5f, settingsWidth, 1f), Border);
             DrawVolume(new Rect(settingsX, settingsY, settingsWidth, 94f));
-            GUI.Label(new Rect(left, panel.yMax - 27f, inside, 18f), "ESC  /  VOLVER AL JUEGO", smallRight);
+            GUI.Label(new Rect(left, panel.yMax - 32f, inside, 18f), "ESC  /  VOLVER AL JUEGO", smallRight);
         }
 
         private void DrawConfirmation(Rect panel, Rect button)
@@ -413,8 +481,6 @@ namespace Magasa.Forest
             Fill(new Rect(panel.x + 4f, panel.y + 6f, panel.width, panel.height), Shadow);
             Fill(panel, Pine);
             GUI.DrawTexture(panel, paper, ScaleMode.StretchToFill);
-            DrawMargin(new Rect(panel.x + 7f, panel.y + 7f, panel.width - 14f, panel.height - 14f), Border);
-            Fill(new Rect(panel.x + 7f, panel.y + 7f, 26f, 1f), FadedGold);
         }
 
         private static void Rule(float center, float y, float width)
@@ -559,12 +625,19 @@ namespace Magasa.Forest
             openingLine.wordWrap = true;
             smallRight = Label(12, FadedGold, FontStyle.Bold, TextAnchor.MiddleRight);
             centeredCaptionStyle = Label(12, Muted, FontStyle.Bold, TextAnchor.MiddleCenter);
+            cardNote = Label(16, new Color(.84f, .76f, .60f), FontStyle.Italic);
+            cardNumber = Label(29, new Color(.74f, .62f, .39f), FontStyle.Normal, TextAnchor.MiddleRight);
+            mapLabel = Label(11, new Color(.66f, .74f, .70f), FontStyle.Bold, TextAnchor.MiddleRight);
+            mapCaption = Label(14, new Color(.88f, .90f, .84f), FontStyle.Italic, TextAnchor.MiddleLeft);
             if (displayFont)
             {
                 titleStyle.font = displayFont;
                 resultTitleStyle.font = displayFont;
                 resultMessageStyle.font = displayFont;
                 coverTitle.font = displayFont;
+                cardNote.font = displayFont;
+                cardNumber.font = displayFont;
+                mapCaption.font = displayFont;
                 openingLine.font = displayFont;
             }
             pauseButtonStyle = Label(16, Ink, FontStyle.Bold);
