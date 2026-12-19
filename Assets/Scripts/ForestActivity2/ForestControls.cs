@@ -236,7 +236,6 @@ namespace Magasa.Forest
                 return;
             }
 
-            var brass = new Color(.78f, .66f, .43f, .75f);
             if (width >= 790f)
             {
                 float plateWidth = Mathf.Min(width * .405f, 480f);
@@ -250,8 +249,6 @@ namespace Magasa.Forest
             float top = Mathf.Max(39f, (height - 422f) * .47f) + 10f * (1f - arrival);
             float size = Mathf.Clamp(column * .18f, 52f, 88f);
             coverTitle.fontSize = Mathf.RoundToInt(size);
-            Fill(new Rect(margin, top + 11f, 21f, 1f), brass);
-            GUI.Label(new Rect(margin + 32f, top, column - 32f, 23f), "EL SENDERO DEL TEMPLO", chapterLabel);
 
             float titleTop = top + 35f;
             GUI.Label(new Rect(margin - 4f, titleTop, column, size + 22f), "Lost in", coverTitle);
@@ -293,9 +290,8 @@ namespace Magasa.Forest
 
             float baseline = art.yMax + 8f;
             Fill(new Rect(art.x, baseline, art.width, 1f), rule);
-            GUI.Label(new Rect(art.x, baseline + 4f, art.width - 30f, 21f),
-                plate.width >= 265f ? "Templo entre los pinos" : "El templo", mapCaption);
-            GUI.Label(new Rect(art.xMax - 28f, baseline + 4f, 28f, 21f), "01", mapLabel);
+            GUI.Label(new Rect(art.x, baseline + 4f, art.width - 56f, 21f), "El sendero del templo", mapCaption);
+            GUI.Label(new Rect(art.xMax - 50f, baseline + 4f, 50f, 21f), "Nivel 1", mapLabel);
         }
 
         private bool QuietButton(Rect area, string title, string shortcut)
